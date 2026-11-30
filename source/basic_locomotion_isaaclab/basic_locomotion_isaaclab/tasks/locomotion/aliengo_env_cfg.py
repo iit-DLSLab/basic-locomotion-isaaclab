@@ -559,11 +559,15 @@ class AliengoRoughBlindEnvCfg(AliengoFlatEnvCfg):
 
 
     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
+    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
+    # custom_observations._get_privileged_observation_asymmetric)
+    use_privileged_feet_edge_distance = True
+
     edge_height_scanner = RayCasterCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base",
         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
         ray_alignment='yaw',
-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[0.8, 0.8]),
+        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.2, 1.2]),
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
         global_world_only=True,

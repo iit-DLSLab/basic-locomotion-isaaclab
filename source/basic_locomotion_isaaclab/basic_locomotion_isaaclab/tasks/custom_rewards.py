@@ -93,10 +93,13 @@ def _get_edge_distance(self, points_xy: torch.Tensor) -> torch.Tensor:
 
 
 def _get_edge_stance_penalty(self, edge_distance: torch.Tensor) -> torch.Tensor:
-    """Map the distance of a stance foot from the closest edge to the feet_edge_stance penalty: 1 when the foot
-    sphere overhangs the edge (distance <= foot_radius), 0 once feet_edge_stance_margin farther from it."""
+    """Map the distance of a stance foot from the closest edge to the feet_edge_stance penalty: 0 once the foot is
+    farther than foot_radius + feet_edge_stance_margin from the edge, 1 when the foot sphere starts to overhang it
+    (distance = foot_radius), and growing linearly up to (foot_radius + margin) / margin with the foot center on the
+    edge (distance = 0). It is not saturated at 1, so that moving an overhanging foot toward the tread always lowers
+    the penalty."""
     margin = self.cfg.feet_edge_stance_margin
-    return torch.clamp((self.cfg.foot_radius + margin - edge_distance) / margin, 0.0, 1.0)
+    return torch.clamp((self.cfg.foot_radius + margin - edge_distance) / margin, min=0.0)
 
 
 def _get_riser_grid(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, float]:
@@ -734,8 +737,9 @@ def feet_to_hip_distance_l2(self) -> torch.Tensor:
 def feet_edge_stance(self) -> torch.Tensor:
     """Penalize stance feet that are horizontally closer than foot_radius + feet_edge_stance_margin to a terrain edge
     (the lip of a step or the base of a riser), so that they are placed on the treads away from the edges. Each foot
-    adds 1 when its sphere overhangs the edge (distance <= foot_radius), decreasing linearly to 0 once
-    feet_edge_stance_margin farther from it."""
+    adds (foot_radius + margin) / margin with its center on the edge, 1 when its sphere starts to overhang it
+    (distance = foot_radius), decreasing linearly to 0 once feet_edge_stance_margin farther from it (see
+    _get_edge_stance_penalty)."""
     if not _has_edge_map(self):
         return torch.zeros(self.num_envs, dtype=torch.float, device=self.device)
 
