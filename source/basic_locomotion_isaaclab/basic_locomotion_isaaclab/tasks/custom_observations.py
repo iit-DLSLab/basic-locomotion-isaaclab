@@ -230,6 +230,17 @@ def _get_privileged_observation_asymmetric(self):
                         )
                     , dim=-1)
 
+    # Horizontal distance of each foot from the closest terrain edge, from the fine edge height grid used by
+    # feet_edge_stance (the policy only sees the coarser perceptive height map). Clipped to
+    # privileged_feet_edge_distance_max, which is also the value of the feet outside the grid or without an edge nearby
+    if getattr(self.cfg, "use_privileged_feet_edge_distance", False) and custom_rewards._has_edge_map(self):
+        max_distance = getattr(self.cfg, "privileged_feet_edge_distance_max", 0.3)
+        feet_xy, feet_inside_scan = custom_rewards._get_feet_xy_edge_scanner(self)
+        feet_edge_distance = custom_rewards._get_edge_distance(self, feet_xy)
+        feet_edge_distance = torch.where(feet_inside_scan, feet_edge_distance, torch.full_like(feet_edge_distance, max_distance))
+        feet_edge_distance = torch.clamp(feet_edge_distance, max=max_distance)
+        obs_privileged = torch.cat((obs_privileged, feet_edge_distance), dim=-1)
+
 
     return obs_privileged
 

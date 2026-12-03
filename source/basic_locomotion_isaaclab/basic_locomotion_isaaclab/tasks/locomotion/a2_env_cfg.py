@@ -567,6 +567,10 @@ class A2RoughBlindEnvCfg(A2FlatEnvCfg):
 
 
     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
+    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
+    # custom_observations._get_privileged_observation_asymmetric)
+    use_privileged_feet_edge_distance = True
+
     edge_height_scanner = RayCasterCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base",
         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),

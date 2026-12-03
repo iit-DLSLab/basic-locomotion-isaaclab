@@ -78,6 +78,7 @@ from morphosymm_rsl_rl.runners.symm_on_policy_runner import SymmOnPolicyRunner
 # PLACEHOLDER: Extension template (do not remove this comment)
 # Import extensions to set up environment tasks
 import basic_locomotion_isaaclab.tasks  # noqa: F401
+from basic_locomotion_isaaclab.tasks.locomotion.agents import morphosymm_cfg
 
 
 def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agent_cfg: RslRlBaseRunnerCfg):
@@ -90,6 +91,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     agent_cfg: RslRlBaseRunnerCfg = cli_args.update_rsl_rl_cfg(agent_cfg, args_cli)
     agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, metadata.version("rsl-rl-lib"))
     env_cfg.scene.num_envs = args_cli.num_envs if args_cli.num_envs is not None else env_cfg.scene.num_envs
+    # Observation and action layout of the equivariant networks, built from the env cfg
+    agent_cfg.morphologycal_symmetries_cfg = morphosymm_cfg.build_morphologycal_symmetries_cfg(
+        env_cfg, agent_cfg.morphologycal_symmetries_cfg
+    )
 
     # set the environment seed
     # note: certain randomizations occur in the environment initialization so we set the seed here

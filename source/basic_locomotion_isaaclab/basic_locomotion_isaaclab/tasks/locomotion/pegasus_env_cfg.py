@@ -389,7 +389,7 @@ class PegasusFlatEnvCfg(DirectRLEnvCfg):
         "clock": (0.01, 0.01),
         "height_map": (0.02, 0.01),
         # offset shared by all the height map cells
-        "height_map_global": (0.02, 0.02),
+        "height_map_global": (0.02, 0.03),
         "rma": (0.02, 0.01),
     }
 
@@ -410,7 +410,7 @@ class PegasusFlatEnvCfg(DirectRLEnvCfg):
 
     # Desired tracking variables
     desired_base_height = 0.60
-    desired_feet_height = 0.05
+    desired_feet_height = 0.10
     foot_radius = 0.041 # radius of the foot collision sphere
 
 
@@ -467,11 +467,11 @@ class PegasusFlatEnvCfg(DirectRLEnvCfg):
     desired_hip_offset_x = 0.112
 
     feet_edge_stance_reward_scale = 0.0
-    feet_edge_swing_reward_scale = -1.0
+    feet_edge_swing_reward_scale = -0.0
     feet_edge_swing_margin = 0.04 # desired horizontal distance of the swing foot from a riser face [m]
     feet_edge_swing_height_margin = 0.01 # the foot bottom has to be this much below the riser top to be penalized, and this much above its base to count as touching it [m]
     feet_edge_height_threshold = 0.05 # height jump between two neighboring points of the edge height grid that counts as an edge, shared by feet_edge_stance, feet_edge_swing and feet_vertical_surface_contacts [m]
-    feet_edge_stance_margin = 0.04 # desired horizontal distance of the stance foot sphere from an edge (step lip or riser base) [m]
+    feet_edge_stance_margin = 0.05 # desired horizontal distance of the stance foot sphere from an edge (step lip or riser base) [m]
     visualize_feet_edge_stance_zone = False # black dots on the edge height grid where a stance foot is penalized by feet_edge_stance, white elsewhere (for play with a few envs)
     visualize_feet_edge_swing_zone = False # transparent red cylinders where a swing foot is penalized by feet_edge_swing
 
@@ -529,11 +529,11 @@ class PegasusRoughBlindEnvCfg(PegasusFlatEnvCfg):
                 proportion=0.1, slope_range=(0.2, 0.4), platform_width=2.0, border_width=0.25
             ),
             "pyramid_stairs": terrain_gen.MeshPyramidStairsTerrainCfg(
-                proportion=0.15, step_height_range=(0.05, 0.15), step_width=0.3,
+                proportion=0.15, step_height_range=(0.05, 0.18), step_width=0.3,
                 platform_width=3.0, border_width=1.0, holes=False,
             ),
             "pyramid_stairs_inv": terrain_gen.MeshInvertedPyramidStairsTerrainCfg(
-                proportion=0.15, step_height_range=(0.05, 0.15), step_width=0.3,
+                proportion=0.15, step_height_range=(0.05, 0.18), step_width=0.3,
                 platform_width=3.0, border_width=1.0, holes=False,
             ),
         },
@@ -562,11 +562,15 @@ class PegasusRoughBlindEnvCfg(PegasusFlatEnvCfg):
     )
 
     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
+    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
+    # custom_observations._get_privileged_observation_asymmetric)
+    use_privileged_feet_edge_distance = True
+
     edge_height_scanner = RayCasterCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base",
         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
         ray_alignment='yaw',
-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.2, 1.2]),
+        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.8, 1.8]),
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
         global_world_only=True,

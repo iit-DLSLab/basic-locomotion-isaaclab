@@ -1,0 +1,1134 @@
+--- git commit ---
+05dee8fb97e70e5c1e78d121769067cce879b80c
+
+
+--- git status ---
+HEAD detached from f9b3288
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   deploy/config.py
+	modified:   robot_model/pegasus/scene_random_boxes.xml
+	modified:   scripts/morphosymm_rl/play_symm.py
+	modified:   scripts/morphosymm_rl/train_symm.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_observations.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_rewards.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/a2_env_cfg.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/morphosymm_cfg.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_symmetry.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/aliengo_env_cfg.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/b2_env_cfg.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/go2_env_cfg.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/hyqreal_env_cfg.py
+	modified:   source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/pegasus_env_cfg.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	robot_model/pegasus/generate_scene_overhang_boxes.py
+	robot_model/pegasus/generate_scene_pyramid_stairs.py
+	robot_model/pegasus/generate_scene_sparse_random_boxes.py
+	robot_model/pegasus/scene_overhang_boxes.xml
+	robot_model/pegasus/scene_pyramid_stairs.xml
+	robot_model/pegasus/scene_sparse_random_boxes.xml
+	tested_policies/pegasus/2026-11-27_22-24-21/
+	tested_policies/pegasus/blind_step10cm/
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/deploy/config.py b/deploy/config.py
+index 64c04be..c382af0 100644
+--- a/deploy/config.py
++++ b/deploy/config.py
+@@ -4,8 +4,8 @@ dir_path = os.path.dirname(os.path.realpath(__file__))
+ sys.path.append(dir_path+"/../")
+ sys.path.append(dir_path+"/../scripts/rsl_rl")
+ 
+-robot = 'go2'  # 'aliengo', 'go2', 'b2', 'hyqreal2' 
+-scene = 'scene_random_boxes'  # flat, random_boxes
++robot = 'pegasus'  # 'aliengo', 'go2', 'b2', 'hyqreal2' 
++scene = 'scene_pyramid_stairs'  # scene_flat, scene_random_boxes, scene_sparse_random_boxes, scene_overhang_boxes, scene_pyramid_stairs
+ 
+ # ----------------------------------------------------------------------------------------------------------------
+ if(robot == "aliengo"):
+@@ -54,7 +54,7 @@ elif(robot == "pegasus"):
+     Kp_stand_up_and_down = 600.
+     Kd_stand_up_and_down = 10.
+ 
+-    policy_folder_path = dir_path + "/../tested_policies/" + robot + "/blind_30cm"
++    policy_folder_path = dir_path + "/../tested_policies/" + robot + "/2026-11-27_22-24-21"
+ 
+ else:
+     raise ValueError(f"Robot {robot} not supported")
+diff --git a/robot_model/pegasus/scene_random_boxes.xml b/robot_model/pegasus/scene_random_boxes.xml
+index 527f81f..6ade04e 100644
+--- a/robot_model/pegasus/scene_random_boxes.xml
++++ b/robot_model/pegasus/scene_random_boxes.xml
+@@ -37,105 +37,105 @@
+ 
+             <geom name="floor" size="0 0 0.05" type="plane" material="groundplane"/>
+             
+-            <geom size="0.354678 0.358708 0.0896548" pos="1.2 -2.71166 0.02" quat="0.0652341 -0.0319302 0.0254488 -0.997034" type="box"/>
+-            <geom size="0.356488 0.365869 0.0788364" pos="1.2 -2.21978 0.02" quat="0.759952 -0.0193772 0.0245563 0.649226" type="box"/>
+-            <geom size="0.364622 0.35751 0.0906182" pos="1.2 -1.58577 0.02" quat="0.458906 -0.00516719 -0.0375923 0.887674" type="box"/>
+-            <geom size="0.354122 0.35046 0.0929774" pos="1.2 -1.06653 0.02" quat="0.990294 0.00586796 0.0316036 0.135219" type="box"/>
+-            <geom size="0.335666 0.343025 0.0812434" pos="1.2 -0.047247 0.02" quat="0.699206 0.0552936 -0.00835086 0.71273" type="box"/>
+-            <geom size="0.339463 0.36249 0.0864424" pos="1.2 0.317769 0.02" quat="0.745624 0.00539253 -0.0321707 -0.665567" type="box"/>
+-            <geom size="0.346239 0.335771 0.0967117" pos="1.2 0.974073 0.02" quat="0.938524 -0.0367319 0.00108768 -0.343253" type="box"/>
+-            <geom size="0.361414 0.341298 0.0918175" pos="1.2 1.53126 0.02" quat="0.843035 0.0321216 0.024535 0.536338" type="box"/>
+-            <geom size="0.335286 0.343191 0.0859845" pos="1.2 2.36775 0.02" quat="0.902709 0.00500436 -0.053257 -0.426913" type="box"/>
+-            <geom size="0.344622 0.334008 0.0979981" pos="1.2 3.08121 0.02" quat="0.867245 0.041568 0.0197942 -0.495747" type="box"/>
+-            <geom size="0.353424 0.341678 0.0853316" pos="1.9 -2.23449 0.02" quat="0.0506356 0.0172853 -0.0483532 0.997396" type="box"/>
+-            <geom size="0.34913 0.342748 0.0801555" pos="1.9 -1.59372 0.02" quat="0.998266 0.0473363 -0.017491 -0.0302989" type="box"/>
+-            <geom size="0.34364 0.350693 0.0913967" pos="1.9 -0.675116 0.02" quat="0.974087 0.0249417 -0.0498964 -0.219185" type="box"/>
+-            <geom size="0.353011 0.333798 0.0864206" pos="1.9 -0.315923 0.02" quat="0.996769 0.00784916 -0.019476 0.0775293" type="box"/>
+-            <geom size="0.334267 0.344324 0.0811139" pos="1.9 0.636574 0.02" quat="0.663122 0.00759046 0.0495771 -0.746829" type="box"/>
+-            <geom size="0.336241 0.358561 0.0890266" pos="1.9 0.885202 0.02" quat="0.40212 0.0362004 -0.00519903 0.914856" type="box"/>
+-            <geom size="0.341201 0.351484 0.0837107" pos="1.9 1.61867 0.02" quat="0.891391 0.00850887 0.0430055 -0.45111" type="box"/>
+-            <geom size="0.33302 0.366726 0.091285" pos="1.9 2.52752 0.02" quat="0.716961 0.025214 -0.0159079 -0.696475" type="box"/>
+-            <geom size="0.337699 0.347496 0.0939288" pos="1.9 3.54656 0.02" quat="0.50233 -0.0146459 -0.0372062 0.863751" type="box"/>
+-            <geom size="0.335654 0.360502 0.0911121" pos="1.9 3.78412 0.02" quat="0.920172 -0.00357184 -0.0312743 -0.390248" type="box"/>
+-            <geom size="0.333574 0.348359 0.0950439" pos="2.6 -2.20095 0.02" quat="0.492231 0.0128201 -0.000669289 0.87037" type="box"/>
+-            <geom size="0.359895 0.362198 0.0919442" pos="2.6 -1.82491 0.02" quat="0.990756 0.0263184 0.0151926 0.13221" type="box"/>
+-            <geom size="0.348548 0.350459 0.089338" pos="2.6 -0.882231 0.02" quat="0.994556 0.0372519 -0.0291963 0.0928359" type="box"/>
+-            <geom size="0.348484 0.347091 0.0813035" pos="2.6 -0.476281 0.02" quat="0.213481 0.0361536 -0.0243802 0.975973" type="box"/>
+-            <geom size="0.352582 0.342784 0.093094" pos="2.6 0.508585 0.02" quat="0.831823 0.0335048 0.00443074 0.554011" type="box"/>
+-            <geom size="0.34627 0.362757 0.0871507" pos="2.6 1.35291 0.02" quat="0.0845878 -0.0348768 -0.0213519 0.995577" type="box"/>
+-            <geom size="0.339962 0.36385 0.0998801" pos="2.6 1.60211 0.02" quat="0.370094 0.0271889 0.0305026 -0.928095" type="box"/>
+-            <geom size="0.338962 0.334916 0.0843823" pos="2.6 2.20558 0.02" quat="0.682859 0.031337 0.0272987 0.729367" type="box"/>
+-            <geom size="0.333355 0.362489 0.0847502" pos="2.6 2.94372 0.02" quat="0.275021 -0.00811829 -0.0240645 -0.961103" type="box"/>
+-            <geom size="0.352068 0.336788 0.0870109" pos="2.6 3.54017 0.02" quat="0.77751 -0.00483518 0.00535218 -0.628829" type="box"/>
+-            <geom size="0.360265 0.34693 0.082794" pos="3.3 -2.57122 0.02" quat="0.929187 0.029074 0.0189687 0.367977" type="box"/>
+-            <geom size="0.354015 0.345381 0.0963107" pos="3.3 -1.77017 0.02" quat="0.237504 0.0342253 -0.00473834 -0.970772" type="box"/>
+-            <geom size="0.365348 0.357255 0.0845119" pos="3.3 -1.37691 0.02" quat="0.986766 -0.0379353 0.00187736 -0.157638" type="box"/>
+-            <geom size="0.334136 0.365843 0.0975329" pos="3.3 -1.03014 0.02" quat="0.812501 -0.000369101 0.0567499 0.580191" type="box"/>
+-            <geom size="0.336489 0.345521 0.0955185" pos="3.3 -0.492389 0.02" quat="0.998053 -0.0186523 0.0127422 0.0581372" type="box"/>
+-            <geom size="0.363931 0.365425 0.0871527" pos="3.3 -0.162213 0.02" quat="0.93154 -0.0240255 0.0332841 0.361315" type="box"/>
+-            <geom size="0.335544 0.359939 0.0854125" pos="3.3 0.683015 0.02" quat="0.731599 0.0319146 0.0219907 -0.680632" type="box"/>
+-            <geom size="0.334482 0.342912 0.0938826" pos="3.3 1.0608 0.02" quat="0.994675 -0.0337491 0.0272725 0.093481" type="box"/>
+-            <geom size="0.335392 0.349373 0.0903187" pos="3.3 1.30254 0.02" quat="0.473372 0.0352887 0.00328001 0.88015" type="box"/>
+-            <geom size="0.366218 0.366639 0.0907957" pos="3.3 1.71047 0.02" quat="0.990801 -0.0411533 -0.0209012 0.127209" type="box"/>
+-            <geom size="0.337514 0.356996 0.0800177" pos="4 -2.35049 0.02" quat="0.99926 -0.0242953 0.0017573 -0.0297516" type="box"/>
+-            <geom size="0.35355 0.335905 0.0850661" pos="4 -1.96591 0.02" quat="0.528026 0.0159756 -0.0160628 -0.848926" type="box"/>
+-            <geom size="0.354043 0.363543 0.0900548" pos="4 -1.23044 0.02" quat="0.843119 0.010908 -0.00635495 -0.537578" type="box"/>
+-            <geom size="0.344493 0.337035 0.0932492" pos="4 -0.127273 0.02" quat="0.549308 0.0333683 -0.0301667 -0.834409" type="box"/>
+-            <geom size="0.332842 0.340403 0.0816387" pos="4 0.189606 0.02" quat="0.872441 0.0155629 0.0556251 0.485294" type="box"/>
+-            <geom size="0.359487 0.358148 0.0806559" pos="4 1.14433 0.02" quat="0.67717 -0.0297407 0.00803749 0.735182" type="box"/>
+-            <geom size="0.342038 0.352328 0.0891775" pos="4 2.10071 0.02" quat="0.346148 0.00751983 0.00326024 0.938144" type="box"/>
+-            <geom size="0.333806 0.356259 0.0891892" pos="4 2.62228 0.02" quat="0.524652 -0.0112595 0.0400123 -0.850301" type="box"/>
+-            <geom size="0.334875 0.333807 0.0909809" pos="4 2.97396 0.02" quat="0.090362 0.0200632 -0.0358422 0.995062" type="box"/>
+-            <geom size="0.333687 0.366864 0.0866356" pos="4 3.94708 0.02" quat="0.020248 -0.00811981 -0.0327082 -0.999227" type="box"/>
+-            <geom size="0.355994 0.357222 0.0974128" pos="4.7 -2.01145 0.02" quat="0.943493 0.00397657 -0.00466918 0.331334" type="box"/>
+-            <geom size="0.363729 0.343319 0.0817165" pos="4.7 -0.9726 0.02" quat="0.216405 0.0080518 -0.0239138 -0.975977" type="box"/>
+-            <geom size="0.351307 0.341265 0.0800383" pos="4.7 0.137803 0.02" quat="0.926282 -0.0499612 -0.0150184 -0.373202" type="box"/>
+-            <geom size="0.352663 0.34269 0.0930078" pos="4.7 1.26632 0.02" quat="0.976574 0.0135466 -0.00261269 -0.214737" type="box"/>
+-            <geom size="0.353988 0.36687 0.0943904" pos="4.7 1.63937 0.02" quat="0.541575 -0.0444384 0.0297327 -0.83895" type="box"/>
+-            <geom size="0.336508 0.360426 0.0929448" pos="4.7 2.37891 0.02" quat="0.653129 0.0163423 -0.0138705 0.756943" type="box"/>
+-            <geom size="0.359172 0.361896 0.0810459" pos="4.7 3.54596 0.02" quat="0.57204 -0.0113243 0.00919481 0.820096" type="box"/>
+-            <geom size="0.360775 0.342092 0.0848551" pos="4.7 3.98983 0.02" quat="0.910203 -0.0353399 0.013891 -0.412417" type="box"/>
+-            <geom size="0.34632 0.366458 0.0847792" pos="4.7 4.3363 0.02" quat="0.747172 0.0505765 -0.00886806 -0.662644" type="box"/>
+-            <geom size="0.360122 0.364323 0.097085" pos="4.7 4.62611 0.02" quat="0.606931 -0.00244147 -0.028534 -0.794239" type="box"/>
+-            <geom size="0.339307 0.354053 0.0991393" pos="5.4 -1.99562 0.02" quat="0.0861855 0.00790942 -0.0184931 -0.996076" type="box"/>
+-            <geom size="0.342828 0.338917 0.0791816" pos="5.4 -1.78216 0.02" quat="0.913638 0.00354878 -0.0520292 -0.40317" type="box"/>
+-            <geom size="0.350327 0.349284 0.0793987" pos="5.4 -0.696238 0.02" quat="0.925502 -0.0389156 -0.0339425 0.375207" type="box"/>
+-            <geom size="0.346925 0.33384 0.0805184" pos="5.4 0.365056 0.02" quat="0.313966 0.0162675 0.0493532 -0.948011" type="box"/>
+-            <geom size="0.364396 0.346531 0.0850257" pos="5.4 1.40655 0.02" quat="0.634414 0.0127202 0.0339293 0.772143" type="box"/>
+-            <geom size="0.362053 0.340205 0.0964936" pos="5.4 1.61171 0.02" quat="0.988713 0.00190482 0.0114558 0.149368" type="box"/>
+-            <geom size="0.333366 0.356651 0.0825036" pos="5.4 2.10753 0.02" quat="0.94012 0.0255222 -0.0136144 0.339614" type="box"/>
+-            <geom size="0.343799 0.366345 0.0830142" pos="5.4 2.81237 0.02" quat="0.814463 -0.035342 -0.0234585 -0.578663" type="box"/>
+-            <geom size="0.358491 0.332685 0.0807223" pos="5.4 3.21079 0.02" quat="0.99434 -0.0406809 0.0422377 -0.0885895" type="box"/>
+-            <geom size="0.365167 0.355411 0.0960704" pos="5.4 4.3156 0.02" quat="0.507703 0.0253923 0.0136717 -0.86105" type="box"/>
+-            <geom size="0.332648 0.335073 0.0816439" pos="6.1 -2.70408 0.02" quat="0.227359 0.0292626 0.0385252 0.972608" type="box"/>
+-            <geom size="0.346563 0.358086 0.0929296" pos="6.1 -1.87002 0.02" quat="0.998955 -0.0256111 -0.0265803 -0.0269456" type="box"/>
+-            <geom size="0.358907 0.347799 0.0875046" pos="6.1 -1.07574 0.02" quat="0.945481 0.0252224 -0.0048367 0.324662" type="box"/>
+-            <geom size="0.342332 0.358486 0.0852868" pos="6.1 -0.579977 0.02" quat="0.998891 0.0264887 -0.0266282 0.0283753" type="box"/>
+-            <geom size="0.339346 0.351711 0.0833436" pos="6.1 0.544706 0.02" quat="0.64033 0.0190141 0.0204006 0.767594" type="box"/>
+-            <geom size="0.357607 0.337918 0.0945795" pos="6.1 1.2923 0.02" quat="0.327698 -0.0414204 -0.018753 0.943688" type="box"/>
+-            <geom size="0.3403 0.339945 0.0924872" pos="6.1 2.30616 0.02" quat="0.405146 -0.0125868 -0.0201492 -0.913943" type="box"/>
+-            <geom size="0.341783 0.36692 0.0978317" pos="6.1 3.18711 0.02" quat="0.982501 -0.00200289 -0.0171298 0.185456" type="box"/>
+-            <geom size="0.339121 0.334077 0.0790374" pos="6.1 3.50458 0.02" quat="0.368136 -0.0305345 -0.0294672 -0.928803" type="box"/>
+-            <geom size="0.365643 0.366709 0.0985355" pos="6.1 3.85607 0.02" quat="0.204082 0.04858 0.0200244 0.977543" type="box"/>
+-            <geom size="0.355135 0.333523 0.0952333" pos="6.8 -2.6874 0.02" quat="0.4683 -0.0250365 -0.0572662 -0.881356" type="box"/>
+-            <geom size="0.333364 0.361002 0.0841948" pos="6.8 -2.22898 0.02" quat="0.161992 -0.0377871 0.0191606 -0.985882" type="box"/>
+-            <geom size="0.345343 0.344725 0.0860352" pos="6.8 -1.06201 0.02" quat="0.12633 -0.0208251 0.0171577 -0.991621" type="box"/>
+-            <geom size="0.363884 0.345565 0.0929311" pos="6.8 -0.750571 0.02" quat="0.337723 0.0228113 0.0281954 -0.940547" type="box"/>
+-            <geom size="0.360906 0.359784 0.0981111" pos="6.8 0.163579 0.02" quat="0.52928 0.0239292 -0.0358347 0.847352" type="box"/>
+-            <geom size="0.340803 0.3607 0.0988377" pos="6.8 0.440137 0.02" quat="0.992844 0.0431845 0.0542106 0.097251" type="box"/>
+-            <geom size="0.36404 0.360975 0.0866045" pos="6.8 1.18428 0.02" quat="0.993573 0.0484608 -0.00649486 0.102088" type="box"/>
+-            <geom size="0.34801 0.3334 0.0868067" pos="6.8 1.82124 0.02" quat="0.99985 -0.00808118 -0.00936224 -0.0121525" type="box"/>
+-            <geom size="0.341958 0.366414 0.0916521" pos="6.8 2.27429 0.02" quat="0.0336503 0.0156748 -0.019894 -0.999113" type="box"/>
+-            <geom size="0.34048 0.353592 0.0839161" pos="6.8 2.78706 0.02" quat="0.0676876 -0.0148025 0.024145 0.997305" type="box"/>
+-            <geom size="0.345322 0.353147 0.0953584" pos="7.5 -2.08615 0.02" quat="0.864319 -0.0154579 -0.00875528 0.50263" type="box"/>
+-            <geom size="0.348504 0.355258 0.0897459" pos="7.5 -1.30978 0.02" quat="0.996714 -0.00852771 0.0211766 0.0777161" type="box"/>
+-            <geom size="0.360977 0.352154 0.0919536" pos="7.5 -0.734571 0.02" quat="0.274492 -0.0480006 -0.0152596 0.960269" type="box"/>
+-            <geom size="0.339904 0.361235 0.0812563" pos="7.5 -0.0101444 0.02" quat="0.95015 0.0254238 -0.0100935 -0.310591" type="box"/>
+-            <geom size="0.363075 0.355135 0.0859519" pos="7.5 0.854535 0.02" quat="0.125317 -0.0421702 0.0438916 -0.990248" type="box"/>
+-            <geom size="0.352644 0.364296 0.094377" pos="7.5 1.85761 0.02" quat="0.640287 -0.0170853 0.0118916 0.767853" type="box"/>
+-            <geom size="0.358622 0.346047 0.0915758" pos="7.5 3.04778 0.02" quat="0.846414 -0.0481847 0.0274869 0.529628" type="box"/>
+-            <geom size="0.362359 0.344544 0.0931228" pos="7.5 4.24261 0.02" quat="0.740763 0.0281308 0.0334315 0.670345" type="box"/>
+-            <geom size="0.365172 0.333489 0.0885586" pos="7.5 4.92962 0.02" quat="0.282147 -0.0375309 0.00560447 -0.958621" type="box"/>
+-            <geom size="0.34329 0.364698 0.0939696" pos="7.5 5.60445 0.02" quat="0.99929 -0.0220652 0.0294936 -0.00789042" type="box"/>
++            <geom size="0.354678 0.358708 0.134482" pos="1.2 -2.71166 0.02" quat="0.0652341 -0.0319302 0.0254488 -0.997034" type="box"/>
++            <geom size="0.356488 0.365869 0.118255" pos="1.2 -2.21978 0.02" quat="0.759952 -0.0193772 0.0245563 0.649226" type="box"/>
++            <geom size="0.364622 0.35751 0.135927" pos="1.2 -1.58577 0.02" quat="0.458906 -0.00516719 -0.0375923 0.887674" type="box"/>
++            <geom size="0.354122 0.35046 0.139466" pos="1.2 -1.06653 0.02" quat="0.990294 0.00586796 0.0316036 0.135219" type="box"/>
++            <geom size="0.335666 0.343025 0.121865" pos="1.2 -0.047247 0.02" quat="0.699206 0.0552936 -0.00835086 0.71273" type="box"/>
++            <geom size="0.339463 0.36249 0.129664" pos="1.2 0.317769 0.02" quat="0.745624 0.00539253 -0.0321707 -0.665567" type="box"/>
++            <geom size="0.346239 0.335771 0.145068" pos="1.2 0.974073 0.02" quat="0.938524 -0.0367319 0.00108768 -0.343253" type="box"/>
++            <geom size="0.361414 0.341298 0.137726" pos="1.2 1.53126 0.02" quat="0.843035 0.0321216 0.024535 0.536338" type="box"/>
++            <geom size="0.335286 0.343191 0.128977" pos="1.2 2.36775 0.02" quat="0.902709 0.00500436 -0.053257 -0.426913" type="box"/>
++            <geom size="0.344622 0.334008 0.146997" pos="1.2 3.08121 0.02" quat="0.867245 0.041568 0.0197942 -0.495747" type="box"/>
++            <geom size="0.353424 0.341678 0.127997" pos="1.9 -2.23449 0.02" quat="0.0506356 0.0172853 -0.0483532 0.997396" type="box"/>
++            <geom size="0.34913 0.342748 0.120233" pos="1.9 -1.59372 0.02" quat="0.998266 0.0473363 -0.017491 -0.0302989" type="box"/>
++            <geom size="0.34364 0.350693 0.137095" pos="1.9 -0.675116 0.02" quat="0.974087 0.0249417 -0.0498964 -0.219185" type="box"/>
++            <geom size="0.353011 0.333798 0.129631" pos="1.9 -0.315923 0.02" quat="0.996769 0.00784916 -0.019476 0.0775293" type="box"/>
++            <geom size="0.334267 0.344324 0.121671" pos="1.9 0.636574 0.02" quat="0.663122 0.00759046 0.0495771 -0.746829" type="box"/>
++            <geom size="0.336241 0.358561 0.13354" pos="1.9 0.885202 0.02" quat="0.40212 0.0362004 -0.00519903 0.914856" type="box"/>
++            <geom size="0.341201 0.351484 0.125566" pos="1.9 1.61867 0.02" quat="0.891391 0.00850887 0.0430055 -0.45111" type="box"/>
++            <geom size="0.33302 0.366726 0.136928" pos="1.9 2.52752 0.02" quat="0.716961 0.025214 -0.0159079 -0.696475" type="box"/>
++            <geom size="0.337699 0.347496 0.140893" pos="1.9 3.54656 0.02" quat="0.50233 -0.0146459 -0.0372062 0.863751" type="box"/>
++            <geom size="0.335654 0.360502 0.136668" pos="1.9 3.78412 0.02" quat="0.920172 -0.00357184 -0.0312743 -0.390248" type="box"/>
++            <geom size="0.333574 0.348359 0.142566" pos="2.6 -2.20095 0.02" quat="0.492231 0.0128201 -0.000669289 0.87037" type="box"/>
++            <geom size="0.359895 0.362198 0.137916" pos="2.6 -1.82491 0.02" quat="0.990756 0.0263184 0.0151926 0.13221" type="box"/>
++            <geom size="0.348548 0.350459 0.134007" pos="2.6 -0.882231 0.02" quat="0.994556 0.0372519 -0.0291963 0.0928359" type="box"/>
++            <geom size="0.348484 0.347091 0.121955" pos="2.6 -0.476281 0.02" quat="0.213481 0.0361536 -0.0243802 0.975973" type="box"/>
++            <geom size="0.352582 0.342784 0.139641" pos="2.6 0.508585 0.02" quat="0.831823 0.0335048 0.00443074 0.554011" type="box"/>
++            <geom size="0.34627 0.362757 0.130726" pos="2.6 1.35291 0.02" quat="0.0845878 -0.0348768 -0.0213519 0.995577" type="box"/>
++            <geom size="0.339962 0.36385 0.14982" pos="2.6 1.60211 0.02" quat="0.370094 0.0271889 0.0305026 -0.928095" type="box"/>
++            <geom size="0.338962 0.334916 0.126573" pos="2.6 2.20558 0.02" quat="0.682859 0.031337 0.0272987 0.729367" type="box"/>
++            <geom size="0.333355 0.362489 0.127125" pos="2.6 2.94372 0.02" quat="0.275021 -0.00811829 -0.0240645 -0.961103" type="box"/>
++            <geom size="0.352068 0.336788 0.130516" pos="2.6 3.54017 0.02" quat="0.77751 -0.00483518 0.00535218 -0.628829" type="box"/>
++            <geom size="0.360265 0.34693 0.124191" pos="3.3 -2.57122 0.02" quat="0.929187 0.029074 0.0189687 0.367977" type="box"/>
++            <geom size="0.354015 0.345381 0.144466" pos="3.3 -1.77017 0.02" quat="0.237504 0.0342253 -0.00473834 -0.970772" type="box"/>
++            <geom size="0.365348 0.357255 0.126768" pos="3.3 -1.37691 0.02" quat="0.986766 -0.0379353 0.00187736 -0.157638" type="box"/>
++            <geom size="0.334136 0.365843 0.146299" pos="3.3 -1.03014 0.02" quat="0.812501 -0.000369101 0.0567499 0.580191" type="box"/>
++            <geom size="0.336489 0.345521 0.143278" pos="3.3 -0.492389 0.02" quat="0.998053 -0.0186523 0.0127422 0.0581372" type="box"/>
++            <geom size="0.363931 0.365425 0.130729" pos="3.3 -0.162213 0.02" quat="0.93154 -0.0240255 0.0332841 0.361315" type="box"/>
++            <geom size="0.335544 0.359939 0.128119" pos="3.3 0.683015 0.02" quat="0.731599 0.0319146 0.0219907 -0.680632" type="box"/>
++            <geom size="0.334482 0.342912 0.140824" pos="3.3 1.0608 0.02" quat="0.994675 -0.0337491 0.0272725 0.093481" type="box"/>
++            <geom size="0.335392 0.349373 0.135478" pos="3.3 1.30254 0.02" quat="0.473372 0.0352887 0.00328001 0.88015" type="box"/>
++            <geom size="0.366218 0.366639 0.136194" pos="3.3 1.71047 0.02" quat="0.990801 -0.0411533 -0.0209012 0.127209" type="box"/>
++            <geom size="0.337514 0.356996 0.120027" pos="4 -2.35049 0.02" quat="0.99926 -0.0242953 0.0017573 -0.0297516" type="box"/>
++            <geom size="0.35355 0.335905 0.127599" pos="4 -1.96591 0.02" quat="0.528026 0.0159756 -0.0160628 -0.848926" type="box"/>
++            <geom size="0.354043 0.363543 0.135082" pos="4 -1.23044 0.02" quat="0.843119 0.010908 -0.00635495 -0.537578" type="box"/>
++            <geom size="0.344493 0.337035 0.139874" pos="4 -0.127273 0.02" quat="0.549308 0.0333683 -0.0301667 -0.834409" type="box"/>
++            <geom size="0.332842 0.340403 0.122458" pos="4 0.189606 0.02" quat="0.872441 0.0155629 0.0556251 0.485294" type="box"/>
++            <geom size="0.359487 0.358148 0.120984" pos="4 1.14433 0.02" quat="0.67717 -0.0297407 0.00803749 0.735182" type="box"/>
++            <geom size="0.342038 0.352328 0.133766" pos="4 2.10071 0.02" quat="0.346148 0.00751983 0.00326024 0.938144" type="box"/>
++            <geom size="0.333806 0.356259 0.133784" pos="4 2.62228 0.02" quat="0.524652 -0.0112595 0.0400123 -0.850301" type="box"/>
++            <geom size="0.334875 0.333807 0.136471" pos="4 2.97396 0.02" quat="0.090362 0.0200632 -0.0358422 0.995062" type="box"/>
++            <geom size="0.333687 0.366864 0.129953" pos="4 3.94708 0.02" quat="0.020248 -0.00811981 -0.0327082 -0.999227" type="box"/>
++            <geom size="0.355994 0.357222 0.146119" pos="4.7 -2.01145 0.02" quat="0.943493 0.00397657 -0.00466918 0.331334" type="box"/>
++            <geom size="0.363729 0.343319 0.122575" pos="4.7 -0.9726 0.02" quat="0.216405 0.0080518 -0.0239138 -0.975977" type="box"/>
++            <geom size="0.351307 0.341265 0.120057" pos="4.7 0.137803 0.02" quat="0.926282 -0.0499612 -0.0150184 -0.373202" type="box"/>
++            <geom size="0.352663 0.34269 0.139512" pos="4.7 1.26632 0.02" quat="0.976574 0.0135466 -0.00261269 -0.214737" type="box"/>
++            <geom size="0.353988 0.36687 0.141586" pos="4.7 1.63937 0.02" quat="0.541575 -0.0444384 0.0297327 -0.83895" type="box"/>
++            <geom size="0.336508 0.360426 0.139417" pos="4.7 2.37891 0.02" quat="0.653129 0.0163423 -0.0138705 0.756943" type="box"/>
++            <geom size="0.359172 0.361896 0.121569" pos="4.7 3.54596 0.02" quat="0.57204 -0.0113243 0.00919481 0.820096" type="box"/>
++            <geom size="0.360775 0.342092 0.127283" pos="4.7 3.98983 0.02" quat="0.910203 -0.0353399 0.013891 -0.412417" type="box"/>
++            <geom size="0.34632 0.366458 0.127169" pos="4.7 4.3363 0.02" quat="0.747172 0.0505765 -0.00886806 -0.662644" type="box"/>
++            <geom size="0.360122 0.364323 0.145628" pos="4.7 4.62611 0.02" quat="0.606931 -0.00244147 -0.028534 -0.794239" type="box"/>
++            <geom size="0.339307 0.354053 0.148709" pos="5.4 -1.99562 0.02" quat="0.0861855 0.00790942 -0.0184931 -0.996076" type="box"/>
++            <geom size="0.342828 0.338917 0.118772" pos="5.4 -1.78216 0.02" quat="0.913638 0.00354878 -0.0520292 -0.40317" type="box"/>
++            <geom size="0.350327 0.349284 0.119098" pos="5.4 -0.696238 0.02" quat="0.925502 -0.0389156 -0.0339425 0.375207" type="box"/>
++            <geom size="0.346925 0.33384 0.120778" pos="5.4 0.365056 0.02" quat="0.313966 0.0162675 0.0493532 -0.948011" type="box"/>
++            <geom size="0.364396 0.346531 0.127539" pos="5.4 1.40655 0.02" quat="0.634414 0.0127202 0.0339293 0.772143" type="box"/>
++            <geom size="0.362053 0.340205 0.14474" pos="5.4 1.61171 0.02" quat="0.988713 0.00190482 0.0114558 0.149368" type="box"/>
++            <geom size="0.333366 0.356651 0.123755" pos="5.4 2.10753 0.02" quat="0.94012 0.0255222 -0.0136144 0.339614" type="box"/>
++            <geom size="0.343799 0.366345 0.124521" pos="5.4 2.81237 0.02" quat="0.814463 -0.035342 -0.0234585 -0.578663" type="box"/>
++            <geom size="0.358491 0.332685 0.121083" pos="5.4 3.21079 0.02" quat="0.99434 -0.0406809 0.0422377 -0.0885895" type="box"/>
++            <geom size="0.365167 0.355411 0.144106" pos="5.4 4.3156 0.02" quat="0.507703 0.0253923 0.0136717 -0.86105" type="box"/>
++            <geom size="0.332648 0.335073 0.122466" pos="6.1 -2.70408 0.02" quat="0.227359 0.0292626 0.0385252 0.972608" type="box"/>
++            <geom size="0.346563 0.358086 0.139394" pos="6.1 -1.87002 0.02" quat="0.998955 -0.0256111 -0.0265803 -0.0269456" type="box"/>
++            <geom size="0.358907 0.347799 0.131257" pos="6.1 -1.07574 0.02" quat="0.945481 0.0252224 -0.0048367 0.324662" type="box"/>
++            <geom size="0.342332 0.358486 0.12793" pos="6.1 -0.579977 0.02" quat="0.998891 0.0264887 -0.0266282 0.0283753" type="box"/>
++            <geom size="0.339346 0.351711 0.125015" pos="6.1 0.544706 0.02" quat="0.64033 0.0190141 0.0204006 0.767594" type="box"/>
++            <geom size="0.357607 0.337918 0.141869" pos="6.1 1.2923 0.02" quat="0.327698 -0.0414204 -0.018753 0.943688" type="box"/>
++            <geom size="0.3403 0.339945 0.138731" pos="6.1 2.30616 0.02" quat="0.405146 -0.0125868 -0.0201492 -0.913943" type="box"/>
++            <geom size="0.341783 0.36692 0.146748" pos="6.1 3.18711 0.02" quat="0.982501 -0.00200289 -0.0171298 0.185456" type="box"/>
++            <geom size="0.339121 0.334077 0.118556" pos="6.1 3.50458 0.02" quat="0.368136 -0.0305345 -0.0294672 -0.928803" type="box"/>
++            <geom size="0.365643 0.366709 0.147803" pos="6.1 3.85607 0.02" quat="0.204082 0.04858 0.0200244 0.977543" type="box"/>
++            <geom size="0.355135 0.333523 0.14285" pos="6.8 -2.6874 0.02" quat="0.4683 -0.0250365 -0.0572662 -0.881356" type="box"/>
++            <geom size="0.333364 0.361002 0.126292" pos="6.8 -2.22898 0.02" quat="0.161992 -0.0377871 0.0191606 -0.985882" type="box"/>
++            <geom size="0.345343 0.344725 0.129053" pos="6.8 -1.06201 0.02" quat="0.12633 -0.0208251 0.0171577 -0.991621" type="box"/>
++            <geom size="0.363884 0.345565 0.139397" pos="6.8 -0.750571 0.02" quat="0.337723 0.0228113 0.0281954 -0.940547" type="box"/>
++            <geom size="0.360906 0.359784 0.147167" pos="6.8 0.163579 0.02" quat="0.52928 0.0239292 -0.0358347 0.847352" type="box"/>
++            <geom size="0.340803 0.3607 0.148257" pos="6.8 0.440137 0.02" quat="0.992844 0.0431845 0.0542106 0.097251" type="box"/>
++            <geom size="0.36404 0.360975 0.129907" pos="6.8 1.18428 0.02" quat="0.993573 0.0484608 -0.00649486 0.102088" type="box"/>
++            <geom size="0.34801 0.3334 0.13021" pos="6.8 1.82124 0.02" quat="0.99985 -0.00808118 -0.00936224 -0.0121525" type="box"/>
++            <geom size="0.341958 0.366414 0.137478" pos="6.8 2.27429 0.02" quat="0.0336503 0.0156748 -0.019894 -0.999113" type="box"/>
++            <geom size="0.34048 0.353592 0.125874" pos="6.8 2.78706 0.02" quat="0.0676876 -0.0148025 0.024145 0.997305" type="box"/>
++            <geom size="0.345322 0.353147 0.143038" pos="7.5 -2.08615 0.02" quat="0.864319 -0.0154579 -0.00875528 0.50263" type="box"/>
++            <geom size="0.348504 0.355258 0.134619" pos="7.5 -1.30978 0.02" quat="0.996714 -0.00852771 0.0211766 0.0777161" type="box"/>
++            <geom size="0.360977 0.352154 0.13793" pos="7.5 -0.734571 0.02" quat="0.274492 -0.0480006 -0.0152596 0.960269" type="box"/>
++            <geom size="0.339904 0.361235 0.121884" pos="7.5 -0.0101444 0.02" quat="0.95015 0.0254238 -0.0100935 -0.310591" type="box"/>
++            <geom size="0.363075 0.355135 0.128928" pos="7.5 0.854535 0.02" quat="0.125317 -0.0421702 0.0438916 -0.990248" type="box"/>
++            <geom size="0.352644 0.364296 0.141566" pos="7.5 1.85761 0.02" quat="0.640287 -0.0170853 0.0118916 0.767853" type="box"/>
++            <geom size="0.358622 0.346047 0.137364" pos="7.5 3.04778 0.02" quat="0.846414 -0.0481847 0.0274869 0.529628" type="box"/>
++            <geom size="0.362359 0.344544 0.139684" pos="7.5 4.24261 0.02" quat="0.740763 0.0281308 0.0334315 0.670345" type="box"/>
++            <geom size="0.365172 0.333489 0.132838" pos="7.5 4.92962 0.02" quat="0.282147 -0.0375309 0.00560447 -0.958621" type="box"/>
++            <geom size="0.34329 0.364698 0.140954" pos="7.5 5.60445 0.02" quat="0.99929 -0.0220652 0.0294936 -0.00789042" type="box"/>
+       </worldbody>
+ </mujoco>
+diff --git a/scripts/morphosymm_rl/play_symm.py b/scripts/morphosymm_rl/play_symm.py
+index 22447ab..bc38b71 100644
+--- a/scripts/morphosymm_rl/play_symm.py
++++ b/scripts/morphosymm_rl/play_symm.py
+@@ -78,6 +78,7 @@ from morphosymm_rsl_rl.runners.symm_on_policy_runner import SymmOnPolicyRunner
+ # PLACEHOLDER: Extension template (do not remove this comment)
+ # Import extensions to set up environment tasks
+ import basic_locomotion_isaaclab.tasks  # noqa: F401
++from basic_locomotion_isaaclab.tasks.locomotion.agents import morphosymm_cfg
+ 
+ 
+ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agent_cfg: RslRlBaseRunnerCfg):
+@@ -90,6 +91,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
+     agent_cfg: RslRlBaseRunnerCfg = cli_args.update_rsl_rl_cfg(agent_cfg, args_cli)
+     agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, metadata.version("rsl-rl-lib"))
+     env_cfg.scene.num_envs = args_cli.num_envs if args_cli.num_envs is not None else env_cfg.scene.num_envs
++    # Observation and action layout of the equivariant networks, built from the env cfg
++    agent_cfg.morphologycal_symmetries_cfg = morphosymm_cfg.build_morphologycal_symmetries_cfg(
++        env_cfg, agent_cfg.morphologycal_symmetries_cfg
++    )
+ 
+     # set the environment seed
+     # note: certain randomizations occur in the environment initialization so we set the seed here
+diff --git a/scripts/morphosymm_rl/train_symm.py b/scripts/morphosymm_rl/train_symm.py
+index ced81e3..ac396cd 100644
+--- a/scripts/morphosymm_rl/train_symm.py
++++ b/scripts/morphosymm_rl/train_symm.py
+@@ -106,6 +106,7 @@ logger = logging.getLogger(__name__)
+ # PLACEHOLDER: Extension template (do not remove this comment)
+ # Import extensions to set up environment tasks
+ import basic_locomotion_isaaclab.tasks  # noqa: F401
++from basic_locomotion_isaaclab.tasks.locomotion.agents import morphosymm_cfg
+ 
+ torch.backends.cuda.matmul.allow_tf32 = True
+ torch.backends.cudnn.allow_tf32 = True
+@@ -126,6 +127,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
+     )
+     # The equivariant networks are symmetric by construction: no RSL-RL mirror augmentation on top of them
+     agent_cfg.algorithm.symmetry_cfg = None
++    # Observation and action layout of the equivariant networks, built from the env cfg
++    agent_cfg.morphologycal_symmetries_cfg = morphosymm_cfg.build_morphologycal_symmetries_cfg(
++        env_cfg, agent_cfg.morphologycal_symmetries_cfg
++    )
+ 
+     # set the environment seed
+     # note: certain randomizations occur in the environment initialization so we set the seed here
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_observations.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_observations.py
+index 8196cd6..869243e 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_observations.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_observations.py
+@@ -230,6 +230,17 @@ def _get_privileged_observation_asymmetric(self):
+                         )
+                     , dim=-1)
+ 
++    # Horizontal distance of each foot from the closest terrain edge, from the fine edge height grid used by
++    # feet_edge_stance (the policy only sees the coarser perceptive height map). Clipped to
++    # privileged_feet_edge_distance_max, which is also the value of the feet outside the grid or without an edge nearby
++    if getattr(self.cfg, "use_privileged_feet_edge_distance", False) and custom_rewards._has_edge_map(self):
++        max_distance = getattr(self.cfg, "privileged_feet_edge_distance_max", 0.3)
++        feet_xy, feet_inside_scan = custom_rewards._get_feet_xy_edge_scanner(self)
++        feet_edge_distance = custom_rewards._get_edge_distance(self, feet_xy)
++        feet_edge_distance = torch.where(feet_inside_scan, feet_edge_distance, torch.full_like(feet_edge_distance, max_distance))
++        feet_edge_distance = torch.clamp(feet_edge_distance, max=max_distance)
++        obs_privileged = torch.cat((obs_privileged, feet_edge_distance), dim=-1)
++
+ 
+     return obs_privileged
+ 
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_rewards.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_rewards.py
+index af5f718..aaf4206 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_rewards.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/custom_rewards.py
+@@ -93,10 +93,13 @@ def _get_edge_distance(self, points_xy: torch.Tensor) -> torch.Tensor:
+ 
+ 
+ def _get_edge_stance_penalty(self, edge_distance: torch.Tensor) -> torch.Tensor:
+-    """Map the distance of a stance foot from the closest edge to the feet_edge_stance penalty: 1 when the foot
+-    sphere overhangs the edge (distance <= foot_radius), 0 once feet_edge_stance_margin farther from it."""
++    """Map the distance of a stance foot from the closest edge to the feet_edge_stance penalty: 0 once the foot is
++    farther than foot_radius + feet_edge_stance_margin from the edge, 1 when the foot sphere starts to overhang it
++    (distance = foot_radius), and growing linearly up to (foot_radius + margin) / margin with the foot center on the
++    edge (distance = 0). It is not saturated at 1, so that moving an overhanging foot toward the tread always lowers
++    the penalty."""
+     margin = self.cfg.feet_edge_stance_margin
+-    return torch.clamp((self.cfg.foot_radius + margin - edge_distance) / margin, 0.0, 1.0)
++    return torch.clamp((self.cfg.foot_radius + margin - edge_distance) / margin, min=0.0)
+ 
+ 
+ def _get_riser_grid(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, float]:
+@@ -734,8 +737,9 @@ def feet_to_hip_distance_l2(self) -> torch.Tensor:
+ def feet_edge_stance(self) -> torch.Tensor:
+     """Penalize stance feet that are horizontally closer than foot_radius + feet_edge_stance_margin to a terrain edge
+     (the lip of a step or the base of a riser), so that they are placed on the treads away from the edges. Each foot
+-    adds 1 when its sphere overhangs the edge (distance <= foot_radius), decreasing linearly to 0 once
+-    feet_edge_stance_margin farther from it."""
++    adds (foot_radius + margin) / margin with its center on the edge, 1 when its sphere starts to overhang it
++    (distance = foot_radius), decreasing linearly to 0 once feet_edge_stance_margin farther from it (see
++    _get_edge_stance_penalty)."""
+     if not _has_edge_map(self):
+         return torch.zeros(self.num_envs, dtype=torch.float, device=self.device)
+ 
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/a2_env_cfg.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/a2_env_cfg.py
+index 4238fb2..17e54ba 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/a2_env_cfg.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/a2_env_cfg.py
+@@ -567,6 +567,10 @@ class A2RoughBlindEnvCfg(A2FlatEnvCfg):
+ 
+ 
+     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
++    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
++    # custom_observations._get_privileged_observation_asymmetric)
++    use_privileged_feet_edge_distance = True
++
+     edge_height_scanner = RayCasterCfg(
+         prim_path="/World/envs/env_.*/Robot/Geometry/base",
+         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/morphosymm_cfg.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/morphosymm_cfg.py
+index 37089a2..57f7508 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/morphosymm_cfg.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/morphosymm_cfg.py
+@@ -1,29 +1,22 @@
++import copy
++
+ from isaaclab.utils.configclass import configclass
+ 
+-from pathlib import Path
+-from dataclasses import MISSING
+ 
+ @configclass
+ class MorphologycalSymmetriesCfg:
+-    """Configuration for using morphosymm-rsl-rl."""
++    """Configuration for using morphosymm-rsl-rl.
+ 
+-    class_name: str = "MorphologycalSymmetries"
+-    """The class name."""
++    The observation names, the joints order and the robot are filled automatically from the env cfg by
++    build_morphologycal_symmetries_cfg (called in scripts/morphosymm_rl/train_symm.py and play_symm.py)."""
+ 
+-    obs_space_names_actor =  None
+-    """The observation space names for the actor network."""
++    class_name: str = "MorphologycalSymmetries"
+ 
++    obs_space_names_actor = None
+     obs_space_names_critic = None
+-    """The observation space names for the critic network."""
+-
+     action_space_names = None
+-    """The action space names."""
+-
+     joints_order = None
+-    """The order of the joints in the robot."""
+-
+     robot_name = None
+-    """The name of the robot to use inside Morphosymm."""
+ 
+     state_dependent_std = False
+     """Whether the actor emits its action covariance directly, instead of learning a fixed one."""
+@@ -39,84 +32,57 @@ class MorphologycalSymmetriesCfg:
+     (selects PPOSymmDataAugmented). If False, uses the plain equivariant PPO with no augmentation."""
+ 
+ 
+-# Actor OBS
+-history_length = 5
+-obs_space_names_actor = [
+-        "base_lin_vel",
+-        "base_ang_vel",
+-        "gravity",
+-        "des_base_lin_vel_xy",
+-        "des_base_ang_vel_yaw",
+-        # Base pose commands (use_base_pose_commands = True): height offset, roll, pitch.
+-        # Under the sagittal (left-right) reflection the height and the pitch are invariant while
+-        # the roll flips sign. Valid for C2; with K4 the pitch would also need to flip.
+-        #"invariant_scalar",  # base height offset command
+-        #"reflection_sign_flipping_scalar",  # base roll command
+-        #"invariant_scalar",  # base pitch command
+-        "joints_pos",
+-        "joints_vel",
+-        "joints_pos",
+-        "clock_data", # periodic clock data
+-        "clock_data", # periodic clock data
+-    ]*int(history_length)
+-#obs_space_names_actor += ["heightmap:16x16"]
+-
+-
+-# Critic OBS
+-obs_space_names_critic = [
+-        "base_lin_vel",
+-        "base_ang_vel",
+-        "gravity",
+-        "des_base_lin_vel_xy",
+-        "des_base_ang_vel_yaw",
+-        # Base pose commands (use_base_pose_commands = True): height offset, roll, pitch.
+-        # Under the sagittal (left-right) reflection the height and the pitch are invariant while
+-        # the roll flips sign. Valid for C2; with K4 the pitch would also need to flip.
+-        #"invariant_scalar",  # base height offset command
+-        #"reflection_sign_flipping_scalar",  # base roll command
+-        #"invariant_scalar",  # base pitch command
+-        "joints_pos",
+-        "joints_vel",
+-        "joints_pos",
+-        "clock_data", # periodic clock data
+-        "clock_data", # periodic clock data
+-    ]*int(history_length)
+-#obs_space_names_critic += ["heightmap:16x16"]
+-obs_space_names_critic += [    
+-        "clock_data", "clock_data", "clock_data",  # P gains
+-        "clock_data", "clock_data", "clock_data",  # D gains
+-]
+-obs_space_names_critic += [
+-        "base_lin_vel",  # clean lin vel b
+-        "invariant_scalar", "invariant_scalar",  # height error, terrain pitch
+-        "clock_data",  # contacts foot
+-        "clock_data",  # feet air time
+-        "clock_data",  # feet contact time
+-        "clock_data",  # foot error
+-]
+-obs_space_names_critic += ["heightmap:4x4"]
+-
+-# Action Space
+-action_space_names = ["joints_pos"]
+-
+-
+-# Joints Order
+-joints_order = [
+-    "FL_hip_joint", "FR_hip_joint", "RL_hip_joint", "RR_hip_joint", 
+-    "FL_thigh_joint", "FR_thigh_joint", "RL_thigh_joint", "RR_thigh_joint",
+-    "FL_calf_joint", "FR_calf_joint", "RL_calf_joint", "RR_calf_joint"
+-]
+-
+-
+-# Robot Name
+-#robot_name = "a1" # Aliengo, Go2, A2, B2
+-robot_name = "a1-mirrored-hip" # Pegasus, HyQReal
+-
+-
+-morphologycal_symmetries_cfg = MorphologycalSymmetriesCfg(
+-        obs_space_names_actor = obs_space_names_actor,
+-        obs_space_names_critic = obs_space_names_critic,
+-        action_space_names = action_space_names,
+-        joints_order = joints_order,
+-        robot_name = robot_name,
+-    )
+\ No newline at end of file
++morphologycal_symmetries_cfg = MorphologycalSymmetriesCfg()
++
++
++def heightmap(scanner_cfg) -> str:
++    """Morphosymm name of a height map, 'heightmap:<x points>x<y points>' (same ordering as the Isaac Lab grid)."""
++    pattern = scanner_cfg.pattern_cfg
++    x_points = int(round(pattern.size[0] / pattern.resolution)) + 1
++    y_points = int(round(pattern.size[1] / pattern.resolution)) + 1
++    return f"heightmap:{x_points}x{y_points}"
++
++
++def build_morphologycal_symmetries_cfg(env_cfg, base_cfg=None):
++    """Fill the morphosymm cfg from the env cfg. The names follow the order of LocomotionEnv._get_observations:
++    keep them in sync when the observations change (as agents/rsl_rl_symmetry.py).
++
++    Morphosymm names: base_lin_vel, gravity (3, vectors), base_ang_vel (3, pseudo-vector), des_base_lin_vel_xy (2),
++    des_base_ang_vel_yaw (1), joints_pos, joints_vel (12), clock_data (4, one value per foot), invariant_scalar and
++    reflection_sign_flipping_scalar (1), heightmap:<x>x<y>."""
++    assert not env_cfg.use_rma, "The RMA prediction has no morphosymm representation"
++
++    # One step of the proprioceptive history
++    step = ["base_lin_vel", "base_ang_vel", "gravity", "des_base_lin_vel_xy", "des_base_ang_vel_yaw"]
++    if env_cfg.use_base_pose_commands:
++        # height offset, roll, pitch: the roll flips sign under the left-right reflection
++        step += ["invariant_scalar", "reflection_sign_flipping_scalar", "invariant_scalar"]
++    step += ["joints_pos", "joints_vel", "joints_pos"]  # joint positions, joint velocities, last actions
++    if env_cfg.use_clock_signal:
++        step += ["clock_data", "clock_data"]  # sin and cos of the phase of each foot
++
++    # Actor: proprioceptive history + perceptive height map (vision)
++    actor = step * env_cfg.history_length
++    if getattr(env_cfg, "perceptive_height_scanner", None) is not None:
++        actor += [heightmap(env_cfg.perceptive_height_scanner)]
++
++    # Critic: the actor observations + the privileged ones (custom_observations._get_privileged_observation_asymmetric)
++    critic = list(actor)
++    if env_cfg.use_asymmetric_ppo:
++        critic += ["clock_data"] * 6  # P and D gains (hip, thigh, calf of each foot)
++        critic += ["base_lin_vel"]  # clean base linear velocity
++        critic += ["invariant_scalar"] * 2  # height error, terrain pitch
++        critic += ["clock_data"] * 4  # contacts, air time, contact time, foot height error
++        critic += [heightmap(env_cfg.pose_height_scanner)]
++        if getattr(env_cfg, "use_privileged_feet_edge_distance", False):
++            critic += ["clock_data"]  # distance of each foot from the closest edge
++
++    cfg = copy.deepcopy(base_cfg) if base_cfg is not None else MorphologycalSymmetriesCfg()
++    cfg.obs_space_names_actor = actor
++    cfg.obs_space_names_critic = critic
++    cfg.action_space_names = ["joints_pos"]
++    cfg.joints_order = list(env_cfg.desired_joints_order)
++    # The hips of Pegasus and HyQReal keep their sign under the reflection (mirrored hip axes, symmetry_joint_signs),
++    # the ones of Go2, Aliengo, A2 and B2 change it
++    cfg.robot_name = "a1-mirrored-hip" if env_cfg.symmetry_joint_signs["hip"] == 1.0 else "a1"
++    return cfg
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py
+index 2164254..a740a36 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py
+@@ -73,7 +73,7 @@ class FlatPPORunnerCfg(RslRlOnPolicyRunnerCfg):
+ @configclass
+ class RoughPPORunnerCfg(RslRlOnPolicyRunnerCfg):
+     num_steps_per_env = 24
+-    max_iterations = 8000
++    max_iterations = 10000
+     save_interval = 50
+     experiment_name = "rough_direct"
+     obs_groups = {"actor": ["policy"], "critic": ["critic"]}  # rsl_rl 5.4 port
+@@ -83,6 +83,8 @@ class RoughPPORunnerCfg(RslRlOnPolicyRunnerCfg):
+         obs_normalization=False,
+         distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0),
+     )
++    # Larger critic: it sees the proprioceptive history, the height map and the privileged observations, and is only
++    # used in training
+     critic = RslRlMLPModelCfg(
+         hidden_dims=[128, 128, 128],
+         activation="elu",
+@@ -113,3 +115,4 @@ class RoughPPORunnerCfg(RslRlOnPolicyRunnerCfg):
+ 
+     # Mixture of Expert Stuff (moe-rsl-rl)
+     moe_cfg = moe_cfg.moe_cfg
++
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_symmetry.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_symmetry.py
+index bcf7627..e669af8 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_symmetry.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/rsl_rl_symmetry.py
+@@ -1,25 +1,19 @@
+ """Left-right (sagittal) symmetry of the quadruped, for the RSL-RL data augmentation.
+ 
+-:func:`compute_symmetric_states` is the ``data_augmentation_func`` of :class:`RslRlSymmetryCfg`. It appends to the
+-mini-batch the reflection of every sample about the sagittal (xz) plane of the base:
++compute_symmetric_states is the data_augmentation_func of RslRlSymmetryCfg: it appends to the mini-batch the
++reflection of every sample about the sagittal (xz) plane of the base.
+ 
++Each observation term is mirrored with a permutation and a sign, mirrored = obs[perm] * sign:
+ - vectors (linear velocity, projected gravity) flip y, pseudo-vectors (angular velocity) flip x and z;
+-- the velocity commands flip the lateral velocity and the yaw rate, the base pose commands flip the roll (height and
+-  pitch are unchanged);
++- the velocity commands flip vy and the yaw rate, the base pose commands flip the roll;
+ - the legs swap left and right (FL <-> FR, RL <-> RR) and the joints change sign as set by the env cfg
+-  ``symmetry_joint_signs``: the hips of Go2, Aliengo, A2 and B2 (hip axes along +x on both sides) change sign, the
+-  ones of HyQReal and Pegasus (mirrored hip axes on the right legs) keep it, the thighs and the calves keep it.
+-  Checked with the MJCF forward kinematics of ``robot_model/``: the mirrored configuration is the reflection of the
+-  original one;
+-- the per-foot terms (clock, contacts, air/contact time, foot error) swap left and right;
+-- the height maps flip y. The permutation is computed from the ray pattern, so it does not depend on its ordering.
+-
++  symmetry_joint_signs (the hips of Go2, Aliengo, A2 and B2 change sign, the ones of HyQReal and Pegasus keep it);
++- the per-foot terms (clock, contacts, air/contact time, ...) swap left and right;
++- the height maps flip y.
+ The actions are offsets from the default joint positions and are mirrored as the joint positions.
+ 
+-Each observation term is mapped by a permutation and a sign, ``mirrored = obs[..., perm] * sign``. They are built once
+-from the env cfg, following the layout of ``LocomotionEnv._get_observations``: a change of that layout must be
+-reflected in :func:`_build_proprioceptive_step`, :func:`_build_privileged`, :func:`_build_rma` and
+-:func:`_build_observation_group`.
++The layouts below follow the order of LocomotionEnv._get_observations: keep them in sync when the observations change
++(as agents/morphosymm_cfg.py).
+ """
+ 
+ from __future__ import annotations
+@@ -27,232 +21,160 @@ from __future__ import annotations
+ import torch
+ from tensordict import TensorDict
+ 
+-LEFT_RIGHT_LEGS = {"FL": "FR", "FR": "FL", "RL": "RR", "RR": "RL"}
+-"""Leg swapped by the sagittal reflection."""
+-
+-FEET_ORDER = ("FL", "FR", "RL", "RR")
+-"""Order of the per-foot observation terms."""
+-
+-JOINT_TYPES = ("hip", "thigh", "calf")
++FEET = ("FL", "FR", "RL", "RR")
++MIRROR_LEG = {"FL": "FR", "FR": "FL", "RL": "RR", "RR": "RL"}
+ 
+ 
+-def _mirror_joint_name(name: str) -> str:
+-    leg = name.split("_", 1)[0]
+-    return LEFT_RIGHT_LEGS[leg] + name[len(leg) :]
++# Terms: each one is a (perm, sign) pair, perm relative to the start of the term ---------------------------------------
+ 
++def vector():
++    return [0, 1, 2], [1.0, -1.0, 1.0]
+ 
+-class _MirrorBuilder:
+-    """Concatenates the permutation and the sign of consecutive observation terms."""
+ 
+-    def __init__(self, joint_signs: dict[str, float]):
+-        self.joint_signs = joint_signs
+-        self.perm: list[int] = []
+-        self.sign: list[float] = []
++def pseudo_vector():
++    return [0, 1, 2], [-1.0, 1.0, -1.0]
+ 
+-    def __len__(self) -> int:
+-        return len(self.perm)
+ 
+-    def add(self, perm, sign):
+-        offset = len(self.perm)
+-        self.perm += [offset + int(p) for p in perm]
+-        self.sign += [float(s) for s in sign]
++def invariant(size: int = 1):
++    return list(range(size)), [1.0] * size
+ 
+-    def extend(self, other: _MirrorBuilder, repeat: int = 1):
+-        for _ in range(repeat):
+-            self.add(other.perm, other.sign)
+ 
+-    def vector(self):
+-        self.add([0, 1, 2], [1.0, -1.0, 1.0])
++def per_foot():
++    """One value per foot (FL, FR, RL, RR): swap left and right."""
++    return [FEET.index(MIRROR_LEG[foot]) for foot in FEET], [1.0] * len(FEET)
+ 
+-    def pseudo_vector(self):
+-        self.add([0, 1, 2], [-1.0, 1.0, -1.0])
+ 
+-    def invariant(self, size: int):
+-        self.add(range(size), [1.0] * size)
++def joints(names: list[str], joint_signs: dict[str, float] | None):
++    """Joint angles, velocities or actions (with joint_signs), or joint parameters such as gains (joint_signs None)."""
++    mirrored = [MIRROR_LEG[name.split("_")[0]] + name[name.index("_"):] for name in names]
++    perm = [names.index(name) for name in mirrored]
++    sign = [joint_signs[name.split("_")[1]] if joint_signs else 1.0 for name in names]
++    return perm, sign
+ 
+-    def joints(self, names: list[str], signed: bool = True):
+-        """Joint angles, velocities, actions (signed) or joint parameters such as gains and friction (not signed)."""
+-        perm = [names.index(_mirror_joint_name(name)) for name in names]
+-        self.add(perm, [self.joint_signs[name.split("_")[1]] if signed else 1.0 for name in names])
+ 
+-    def per_foot(self, num_terms: int = 1):
+-        perm = [FEET_ORDER.index(LEFT_RIGHT_LEGS[foot]) for foot in FEET_ORDER]
+-        for _ in range(num_terms):
+-            self.add(perm, [1.0] * len(FEET_ORDER))
++def height_map(scanner_cfg):
++    """Height map of a ray caster aligned with the base yaw: flip y."""
++    pattern_cfg = scanner_cfg.pattern_cfg
++    ray_starts, _ = pattern_cfg.func(pattern_cfg, "cpu")
++    xy = ray_starts[:, :2].double()
++    distance, perm = torch.cdist(xy * torch.tensor([1.0, -1.0], dtype=torch.float64), xy).min(dim=1)
++    assert abs(scanner_cfg.offset.pos[1]) < 1e-6 and distance.max() < 1e-6, "Height map not symmetric about the xz plane"
++    return perm.tolist(), [1.0] * len(perm)
+ 
+-    def height_map(self, scanner_cfg):
+-        """Flip y of the height map of a ray caster aligned with the base yaw."""
+-        if abs(scanner_cfg.offset.pos[1]) > 1e-6:
+-            raise ValueError(f"The height scanner is not centered on the sagittal plane: offset {scanner_cfg.offset.pos}.")
+-        pattern_cfg = scanner_cfg.pattern_cfg
+-        ray_starts, _ = pattern_cfg.func(pattern_cfg, "cpu")
+-        xy = ray_starts[:, :2].double()
+-        distance, perm = torch.cdist(xy * torch.tensor([1.0, -1.0], dtype=torch.float64), xy).min(dim=1)
+-        if distance.max() > 1e-6:
+-            raise ValueError("The height scanner pattern is not symmetric about the sagittal plane.")
+-        self.add(perm.tolist(), [1.0] * len(perm))
+-
+-
+-def _joint_signs(cfg) -> dict[str, float]:
+-    joint_signs = getattr(cfg, "symmetry_joint_signs", None)
+-    if joint_signs is None or set(joint_signs) != set(JOINT_TYPES):
+-        raise ValueError(
+-            "Set symmetry_joint_signs = {'hip': ..., 'thigh': ..., 'calf': ...} in the env cfg: the sign of each"
+-            f" joint type after the left-right reflection. Got {joint_signs}."
+-        )
+-    return dict(joint_signs)
+ 
++# Layouts of the observation groups ------------------------------------------------------------------------------------
+ 
+-def _build_proprioceptive_step(env) -> _MirrorBuilder:
++def proprioceptive_step(env):
+     """One step of the proprioceptive history."""
+     cfg = env.cfg
+-    joints = list(cfg.desired_joints_order)
+-
+-    b = _MirrorBuilder(_joint_signs(cfg))
+-    b.vector()  # base linear velocity (ground truth, concurrent SE prediction or zeroed IMU acceleration)
+-    b.pseudo_vector()  # base angular velocity
+-    b.vector()  # projected gravity
+-    b.add([0, 1, 2], [1.0, -1.0, -1.0])  # velocity commands: vx, vy, yaw rate
++    names = list(cfg.desired_joints_order)
++    terms = [
++        vector(),  # base linear velocity (ground truth, concurrent SE prediction or zeroed IMU acceleration)
++        pseudo_vector(),  # base angular velocity
++        vector(),  # projected gravity
++        ([0, 1, 2], [1.0, -1.0, -1.0]),  # velocity commands: vx, vy, yaw rate
++    ]
+     if env._use_base_pose_commands:
+-        b.add([0, 1, 2], [1.0, -1.0, 1.0])  # base pose commands: height offset, roll, pitch
+-    b.joints(joints)  # joint positions
+-    b.joints(joints)  # joint velocities
+-    b.joints(joints)  # last actions
++        terms += [([0, 1, 2], [1.0, -1.0, 1.0])]  # base pose commands: height offset, roll, pitch
++    terms += [joints(names, cfg.symmetry_joint_signs)] * 3  # joint positions, joint velocities, last actions
+     if cfg.use_clock_signal:
+-        b.per_foot(2)  # sin, cos of the phase of each foot
+-
+-    if len(b) != cfg.single_observation_space:
+-        raise ValueError(
+-            f"The symmetry layout of one observation step has {len(b)} terms, the env has"
+-            f" {cfg.single_observation_space}: update agents/rsl_rl_symmetry.py."
+-        )
+-    return b
++        terms += [per_foot()] * 2  # sin, cos of the phase of each foot
++    return terms
+ 
+ 
+-def _gains(env) -> _MirrorBuilder:
++def gains(env):
+     """P and D gains, each one in the joint order of its actuator."""
+-    b = _MirrorBuilder(_joint_signs(env.cfg))
+-    for _ in ("stiffness", "damping"):
+-        for joint_type in JOINT_TYPES:
+-            b.joints(list(env._robot.actuators[joint_type].joint_names), signed=False)
+-    return b
++    actuators = [list(env._robot.actuators[joint_type].joint_names) for joint_type in ("hip", "thigh", "calf")]
++    return [joints(names, None) for names in actuators] * 2
+ 
+ 
+-def _build_privileged(env) -> _MirrorBuilder:
++def privileged(env):
+     """custom_observations._get_privileged_observation_asymmetric."""
+-    b = _gains(env)
+-    b.vector()  # clean base linear velocity
+-    b.invariant(2)  # height error, terrain pitch
+-    b.per_foot(4)  # contacts, air time, contact time, foot height error
+-    b.height_map(env.cfg.pose_height_scanner)
+-    return b
++    terms = gains(env)
++    terms += [vector()]  # clean base linear velocity
++    terms += [invariant(2)]  # height error, terrain pitch
++    terms += [per_foot()] * 4  # contacts, air time, contact time, foot height error
++    terms += [height_map(env.cfg.pose_height_scanner)]
++    if getattr(env.cfg, "use_privileged_feet_edge_distance", False) and hasattr(env, "_edge_height_scanner"):
++        terms += [per_foot()]  # distance of each foot from the closest terrain edge
++    return terms
+ 
+ 
+-def _build_rma(env) -> _MirrorBuilder:
++def rma(env):
+     """custom_observations._get_privileged_observation_rma."""
+-    if env.cfg.rma_use_latent_space:
+-        raise NotImplementedError(
+-            "The RMA latent is a random projection of the privileged observation and has no mirror:"
+-            " disable the symmetry augmentation or set rma_use_latent_space = False."
+-        )
+-    b = _gains(env)
+-    joints = list(env._robot.joint_names)  # the friction coefficients are in the articulation joint order
+-    b.joints(joints, signed=False)  # static friction
+-    b.joints(joints, signed=False)  # viscous friction
+-    return b
++    assert not env.cfg.rma_use_latent_space, "The RMA latent (random projection) has no mirror: disable the symmetry"
++    names = list(env._robot.joint_names)  # the friction coefficients are in the articulation joint order
++    return gains(env) + [joints(names, None)] * 2  # gains, static friction, viscous friction
+ 
+ 
+-def _build_observation_group(env, group: str) -> _MirrorBuilder:
++def observation_group(env, group: str):
+     cfg = env.cfg
+-    step = _build_proprioceptive_step(env)
+-    b = _MirrorBuilder(step.joint_signs)
+-    b.extend(step, repeat=cfg.history_length)
++    terms = proprioceptive_step(env) * cfg.history_length
+     if group == "common":
+-        return b
+-
++        return terms
+     if getattr(cfg, "perceptive_height_scanner", None) is not None:
+-        b.height_map(cfg.perceptive_height_scanner)
+-    if group == "critic":
+-        if cfg.use_asymmetric_ppo:
+-            b.extend(_build_privileged(env))
+-    elif group == "policy":
+-        if cfg.use_rma:
+-            b.extend(_build_rma(env))
+-    else:
+-        raise KeyError(f"No symmetry layout for the observation group '{group}'.")
+-    return b
+-
+-
+-def _check_symmetric_default_joint_pos(env, joint_signs: dict[str, float]):
+-    """The observations and the actions are offsets from the default joint positions, so these must be symmetric."""
+-    names = list(env.cfg.desired_joints_order)
+-    default_joint_pos = env._robot.data.default_joint_pos
+-    default_joint_pos = getattr(default_joint_pos, "torch", default_joint_pos)[0, env._ids_joints_order]
+-    b = _MirrorBuilder(joint_signs)
+-    b.joints(names)
+-    mirrored = default_joint_pos[b.perm] * torch.tensor(b.sign, device=default_joint_pos.device)
+-    if not torch.allclose(mirrored, default_joint_pos, atol=1e-4):
+-        raise ValueError(
+-            "The default joint positions are not symmetric, the joint offsets cannot be mirrored:"
+-            f" {dict(zip(names, default_joint_pos.tolist()))}"
+-        )
++        terms += [height_map(cfg.perceptive_height_scanner)]
++    if group == "critic" and cfg.use_asymmetric_ppo:
++        terms += privileged(env)
++    if group == "policy" and cfg.use_rma:
++        terms += rma(env)
++    return terms
+ 
+ 
+-class _SymmetrySpecs:
++# Mirroring ------------------------------------------------------------------------------------------------------------
++
++def to_tensors(terms, device) -> tuple[torch.Tensor, torch.Tensor]:
++    """Concatenate the terms into one permutation and one sign."""
++    perm, sign = [], []
++    for term_perm, term_sign in terms:
++        perm += [len(sign) + p for p in term_perm]
++        sign += term_sign
++    return torch.tensor(perm, dtype=torch.long, device=device), torch.tensor(sign, device=device)
++
++
++def mirror(data: torch.Tensor, perm: torch.Tensor, sign: torch.Tensor) -> torch.Tensor:
++    return data[..., perm.to(data.device)] * sign.to(data.device, data.dtype)
++
++
++class SymmetrySpecs:
+     """Permutations and signs of the observation groups and of the actions, built once per env."""
+ 
+     def __init__(self, env):
+-        joint_signs = _joint_signs(env.cfg)
+-        _check_symmetric_default_joint_pos(env, joint_signs)
+-        self._env = env
+-        self._observations: dict[str, tuple[torch.Tensor, torch.Tensor]] = {}
+-        actions = _MirrorBuilder(joint_signs)
+-        actions.joints(list(env.cfg.desired_joints_order))
+-        self.actions = self._to_tensors(actions)
+-
+-    def _to_tensors(self, b: _MirrorBuilder) -> tuple[torch.Tensor, torch.Tensor]:
+-        device = self._env.device
+-        return torch.tensor(b.perm, dtype=torch.long, device=device), torch.tensor(b.sign, device=device)
+-
+-    def observation(self, group: str, size: int) -> tuple[torch.Tensor, torch.Tensor]:
+-        if group not in self._observations:
+-            b = _build_observation_group(self._env, group)
+-            if len(b) != size:
+-                raise ValueError(
+-                    f"The symmetry layout of the observation group '{group}' has {len(b)} terms, the env returns"
+-                    f" {size}: update agents/rsl_rl_symmetry.py."
+-                )
+-            self._observations[group] = self._to_tensors(b)
+-        return self._observations[group]
+-
+-
+-def _mirror(data: torch.Tensor, perm: torch.Tensor, sign: torch.Tensor) -> torch.Tensor:
+-    return data[..., perm.to(data.device)] * sign.to(data.device, data.dtype)
++        self.env = env
++        self.observations = {}
++        self.actions = to_tensors([joints(list(env.cfg.desired_joints_order), env.cfg.symmetry_joint_signs)], env.device)
++
++        # The observations and the actions are offsets from the default joint positions, so these must be symmetric
++        default_joint_pos = env._robot.data.default_joint_pos
++        default_joint_pos = getattr(default_joint_pos, "torch", default_joint_pos)[0, env._ids_joints_order]
++        assert torch.allclose(mirror(default_joint_pos, *self.actions), default_joint_pos, atol=1e-4), (
++            f"The default joint positions are not symmetric: {default_joint_pos.tolist()}"
++        )
++
++    def observation(self, group: str, size: int):
++        if group not in self.observations:
++            self.observations[group] = to_tensors(observation_group(self.env, group), self.env.device)
++            assert len(self.observations[group][0]) == size, (
++                f"The symmetry layout of '{group}' has {len(self.observations[group][0])} terms, the env returns"
++                f" {size}: update agents/rsl_rl_symmetry.py"
++            )
++        return self.observations[group]
+ 
+ 
+ @torch.no_grad()
+ def compute_symmetric_states(env, obs: TensorDict | None = None, actions: torch.Tensor | None = None):
+-    """Append the left-right mirror of the observations and of the actions to the batch.
+-
+-    Args:
+-        env: The RSL-RL environment wrapper.
+-        obs: The observation groups, shape (batch, ...) each. Defaults to None.
+-        actions: The joint actions, shape (batch, 12). Defaults to None.
+-
+-    Returns:
+-        The observations and the actions with batch size 2 * batch (originals first, then the mirrored ones),
+-        or None if the respective input is None.
+-    """
++    """Append the left-right mirror of the observations and of the actions to the batch (originals first, then the
++    mirrored ones, batch size 2 * batch). Returns None for an input that is None."""
+     env = env.unwrapped
+-    specs = getattr(env, "_symmetry_specs", None)
+-    if specs is None:
+-        specs = env._symmetry_specs = _SymmetrySpecs(env)
++    if not hasattr(env, "_symmetry_specs"):
++        env._symmetry_specs = SymmetrySpecs(env)
++    specs = env._symmetry_specs
+ 
+     obs_aug = None
+     if obs is not None:
+         obs_aug = TensorDict(
+             {
+-                group: torch.cat((data, _mirror(data, *specs.observation(group, data.shape[-1]))), dim=0)
++                group: torch.cat((data, mirror(data, *specs.observation(group, data.shape[-1]))), dim=0)
+                 for group, data in obs.items()
+             },
+             batch_size=[2 * obs.batch_size[0]],
+@@ -261,6 +183,6 @@ def compute_symmetric_states(env, obs: TensorDict | None = None, actions: torch.
+ 
+     actions_aug = None
+     if actions is not None:
+-        actions_aug = torch.cat((actions, _mirror(actions, *specs.actions)), dim=0)
++        actions_aug = torch.cat((actions, mirror(actions, *specs.actions)), dim=0)
+ 
+     return obs_aug, actions_aug
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/aliengo_env_cfg.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/aliengo_env_cfg.py
+index 5188f72..ede0fb3 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/aliengo_env_cfg.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/aliengo_env_cfg.py
+@@ -559,11 +559,15 @@ class AliengoRoughBlindEnvCfg(AliengoFlatEnvCfg):
+ 
+ 
+     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
++    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
++    # custom_observations._get_privileged_observation_asymmetric)
++    use_privileged_feet_edge_distance = True
++
+     edge_height_scanner = RayCasterCfg(
+         prim_path="/World/envs/env_.*/Robot/Geometry/base",
+         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
+         ray_alignment='yaw',
+-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[0.8, 0.8]),
++        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.2, 1.2]),
+         debug_vis=False,
+         mesh_prim_paths=["/World/ground"],
+         global_world_only=True,
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/b2_env_cfg.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/b2_env_cfg.py
+index f269ac4..950501b 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/b2_env_cfg.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/b2_env_cfg.py
+@@ -558,11 +558,15 @@ class B2RoughBlindEnvCfg(B2FlatEnvCfg):
+ 
+ 
+     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
++    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
++    # custom_observations._get_privileged_observation_asymmetric)
++    use_privileged_feet_edge_distance = True
++
+     edge_height_scanner = RayCasterCfg(
+         prim_path="/World/envs/env_.*/Robot/Geometry/base",
+         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
+         ray_alignment='yaw',
+-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.2, 1.2]),
++        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.4, 1.4]),
+         debug_vis=False,
+         mesh_prim_paths=["/World/ground"],
+         global_world_only=True,
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/go2_env_cfg.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/go2_env_cfg.py
+index e464390..24175f3 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/go2_env_cfg.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/go2_env_cfg.py
+@@ -583,11 +583,15 @@ class Go2RoughBlindEnvCfg(Go2FlatEnvCfg):
+ 
+ 
+     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
++    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
++    # custom_observations._get_privileged_observation_asymmetric)
++    use_privileged_feet_edge_distance = True
++
+     edge_height_scanner = RayCasterCfg(
+         prim_path="/World/envs/env_.*/Robot/Geometry/base",
+         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
+         ray_alignment='yaw',
+-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[0.8, 0.8]),
++        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.2, 1.2]),
+         debug_vis=False,
+         mesh_prim_paths=["/World/ground"],
+         global_world_only=True,
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/hyqreal_env_cfg.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/hyqreal_env_cfg.py
+index 6ed5276..98c1892 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/hyqreal_env_cfg.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/hyqreal_env_cfg.py
+@@ -576,11 +576,15 @@ class HyQRealRoughBlindEnvCfg(HyQRealFlatEnvCfg):
+ 
+ 
+     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
++    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
++    # custom_observations._get_privileged_observation_asymmetric)
++    use_privileged_feet_edge_distance = True
++
+     edge_height_scanner = RayCasterCfg(
+         prim_path="/World/envs/env_.*/Robot/Geometry/base",
+         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
+         ray_alignment='yaw',
+-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.2, 1.2]),
++        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.6, 1.6]),
+         debug_vis=False,
+         mesh_prim_paths=["/World/ground"],
+         global_world_only=True,
+diff --git a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/pegasus_env_cfg.py b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/pegasus_env_cfg.py
+index 4143983..b741e05 100644
+--- a/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/pegasus_env_cfg.py
++++ b/source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/pegasus_env_cfg.py
+@@ -389,7 +389,7 @@ class PegasusFlatEnvCfg(DirectRLEnvCfg):
+         "clock": (0.01, 0.01),
+         "height_map": (0.02, 0.01),
+         # offset shared by all the height map cells
+-        "height_map_global": (0.02, 0.02),
++        "height_map_global": (0.02, 0.03),
+         "rma": (0.02, 0.01),
+     }
+ 
+@@ -410,7 +410,7 @@ class PegasusFlatEnvCfg(DirectRLEnvCfg):
+ 
+     # Desired tracking variables
+     desired_base_height = 0.60
+-    desired_feet_height = 0.05
++    desired_feet_height = 0.10
+     foot_radius = 0.041 # radius of the foot collision sphere
+ 
+ 
+@@ -467,11 +467,11 @@ class PegasusFlatEnvCfg(DirectRLEnvCfg):
+     desired_hip_offset_x = 0.112
+ 
+     feet_edge_stance_reward_scale = 0.0
+-    feet_edge_swing_reward_scale = -1.0
++    feet_edge_swing_reward_scale = -0.0
+     feet_edge_swing_margin = 0.04 # desired horizontal distance of the swing foot from a riser face [m]
+     feet_edge_swing_height_margin = 0.01 # the foot bottom has to be this much below the riser top to be penalized, and this much above its base to count as touching it [m]
+     feet_edge_height_threshold = 0.05 # height jump between two neighboring points of the edge height grid that counts as an edge, shared by feet_edge_stance, feet_edge_swing and feet_vertical_surface_contacts [m]
+-    feet_edge_stance_margin = 0.04 # desired horizontal distance of the stance foot sphere from an edge (step lip or riser base) [m]
++    feet_edge_stance_margin = 0.05 # desired horizontal distance of the stance foot sphere from an edge (step lip or riser base) [m]
+     visualize_feet_edge_stance_zone = False # black dots on the edge height grid where a stance foot is penalized by feet_edge_stance, white elsewhere (for play with a few envs)
+     visualize_feet_edge_swing_zone = False # transparent red cylinders where a swing foot is penalized by feet_edge_swing
+ 
+@@ -529,11 +529,11 @@ class PegasusRoughBlindEnvCfg(PegasusFlatEnvCfg):
+                 proportion=0.1, slope_range=(0.2, 0.4), platform_width=2.0, border_width=0.25
+             ),
+             "pyramid_stairs": terrain_gen.MeshPyramidStairsTerrainCfg(
+-                proportion=0.15, step_height_range=(0.05, 0.15), step_width=0.3,
++                proportion=0.15, step_height_range=(0.05, 0.18), step_width=0.3,
+                 platform_width=3.0, border_width=1.0, holes=False,
+             ),
+             "pyramid_stairs_inv": terrain_gen.MeshInvertedPyramidStairsTerrainCfg(
+-                proportion=0.15, step_height_range=(0.05, 0.15), step_width=0.3,
++                proportion=0.15, step_height_range=(0.05, 0.18), step_width=0.3,
+                 platform_width=3.0, border_width=1.0, holes=False,
+             ),
+         },
+@@ -562,11 +562,15 @@ class PegasusRoughBlindEnvCfg(PegasusFlatEnvCfg):
+     )
+ 
+     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
++    # The critic gets the distance of each foot from the closest edge of the edge height grid (privileged, see
++    # custom_observations._get_privileged_observation_asymmetric)
++    use_privileged_feet_edge_distance = True
++
+     edge_height_scanner = RayCasterCfg(
+         prim_path="/World/envs/env_.*/Robot/Geometry/base",
+         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
+         ray_alignment='yaw',
+-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.2, 1.2]),
++        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.8, 1.8]),
+         debug_vis=False,
+         mesh_prim_paths=["/World/ground"],
+         global_world_only=True,
