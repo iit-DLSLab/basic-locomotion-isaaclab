@@ -810,3 +810,31 @@ def stance_contact_suggestion(self) -> torch.Tensor:
     should_move = torch.norm(self._commands[:, :3], dim=1) > 0.01
     stance_contact_suggestion = torch.sum(contacts_foot, dim=1) * ~should_move / 4.0
     return stance_contact_suggestion
+
+
+def feet_min_stance_contacts(self) -> torch.Tensor:
+    """Number of feet in the air beyond the first: a crawl always keeps at least 3 feet on the ground.
+    A trot step costs 1, a flight phase up to 3. A penalty and not a reward, so standing on 4 feet earns nothing.
+    A foot counts as in the air only after `feet_min_stance_contacts_grace` seconds, so the short overlaps at the swing
+    hand-over of a crawl are not penalized, while a trot swing (~0.2 s) still is."""
+    grace = getattr(self.cfg, "feet_min_stance_contacts_grace", 0.05)
+    air_time = self._contact_sensor.data.current_air_time[:, self._feet_contact_sensor_ids]
+    num_feet_in_air = torch.sum(air_time > grace, dim=1)
+    return torch.clamp(num_feet_in_air - 1, min=0).float()
+
+
+def fmp_style(self) -> torch.Tensor:
+    """Style reward of the Flow-Matching Motion Prior (tasks/fmp_prior.py), in (0, 1]. Zero if the prior is not used.
+
+    The prior is conditioned on the velocity commands, so the robot window is projected on the motions of the dataset
+    at the commanded velocity.
+    """
+    if self._fmp_style is None:
+        return torch.zeros(self.num_envs, device=self.device)
+    data = self._robot.data
+    self._fmp_style.push(
+        data.root_pos_w.torch,
+        data.root_quat_w.torch,
+        data.joint_pos.torch[:, self._fmp_joint_ids],
+    )
+    return self._fmp_style.compute(self._commands[:, :3])

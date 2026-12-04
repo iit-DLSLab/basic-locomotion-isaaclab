@@ -51,6 +51,7 @@ from .pegasus_env_cfg import PegasusFlatEnvCfg, PegasusRoughVisionEnvCfg, Pegasu
 from basic_locomotion_isaaclab.tasks.locomotion.unitree_l2_lidar import UnitreeL2Lidar
 from basic_locomotion_isaaclab.tasks import custom_observations, custom_rewards, custom_events, custom_visualizations
 from basic_locomotion_isaaclab.tasks.supervised_learning_networks import FrozenRandomMlpEncoder, create_supervised_network
+from basic_locomotion_isaaclab.tasks.fmp_prior import FEATURE_GROUPS as FMP_FEATURE_GROUPS, FMPStyleReward
 
 class LocomotionEnv(DirectRLEnv):
 
@@ -227,6 +228,9 @@ class LocomotionEnv(DirectRLEnv):
 
                 "periodic_contact_suggestion",
                 "stance_contact_suggestion",
+                "feet_min_stance_contacts",
+
+                "fmp_style",
             ]
         }
         # Per-environment velocity-tracking error used by the terrain curriculum.
@@ -249,6 +253,29 @@ class LocomotionEnv(DirectRLEnv):
 
         # Ensure the order is consistent with the one expected in the cfg
         self._ids_joints_order = self._robot.find_joints(name_keys=self.cfg.desired_joints_order, preserve_order=True)[0]
+
+        # Flow-Matching Motion Prior style reward (scripts/fmp/README_fmp.md), loaded only if its scale is not zero
+        self._fmp_style = None
+        if getattr(self.cfg, "fmp_style_reward_scale", 0.0) != 0.0:
+            self._fmp_style = FMPStyleReward(
+                self.cfg.fmp_prior_path,
+                self.num_envs,
+                self.device,
+                tau_s=self.cfg.fmp_tau_s,
+                num_steps=self.cfg.fmp_num_steps,
+                kappa=self.cfg.fmp_kappa,
+                group_weights=getattr(self.cfg, "fmp_group_weights", None),
+                error_norm_warmup_steps=self.cfg.fmp_error_norm_warmup_steps,
+                error_norm=getattr(self.cfg, "fmp_error_norm", None),
+            )
+            prior = self._fmp_style.prior
+            if abs(prior.dt - self.step_dt) > 1e-6:
+                raise ValueError(
+                    f"The FMP prior is trained at dt = {prior.dt} s, the policy runs at step_dt = {self.step_dt} s"
+                )
+            # The features use the joint order of the dataset the prior is trained on
+            self._fmp_joint_ids = self._robot.find_joints(prior.joint_names, preserve_order=True)[0]
+            print(f"[INFO] FMP style reward with the prior {self.cfg.fmp_prior_path}")
 
         # Nominal (pre-randomization) explicit-actuator PD gains. Captured here, before any
         # "reset" mode event has run, since asset.data.default_joint_stiffness/damping is a
@@ -558,6 +585,7 @@ class LocomotionEnv(DirectRLEnv):
         feet_edge_swing = custom_rewards.feet_edge_swing(self)
         periodic_contact_suggestion = custom_rewards.periodic_contact_suggestion(self)
         stance_contact_suggestion = custom_rewards.stance_contact_suggestion(self)
+        feet_min_stance_contacts = custom_rewards.feet_min_stance_contacts(self)
         feet_height_clearance_mujoco_aperiodic = custom_rewards.feet_height_clearance_mujoco_aperiodic(self)
         feet_height_clearance_mujoco_periodic = custom_rewards.feet_height_clearance_mujoco_periodic(self)
         feet_swing_trajectory_periodic = custom_rewards.feet_swing_trajectory_periodic(self)
@@ -566,6 +594,8 @@ class LocomotionEnv(DirectRLEnv):
         feet_height_clearance_aperiodic = custom_rewards.feet_height_clearance_aperiodic(self)
         feet_to_hip_distance_l2 = custom_rewards.feet_to_hip_distance_l2(self)
         feet_vertical_surface_contacts = custom_rewards.feet_vertical_surface_contacts(self)
+
+        fmp_style = custom_rewards.fmp_style(self)
 
         rewards = {
             "track_height_exp": track_height_exp * self.cfg.height_reward_scale * self.step_dt,
@@ -605,7 +635,9 @@ class LocomotionEnv(DirectRLEnv):
 
             "periodic_contact_suggestion": periodic_contact_suggestion * self.cfg.periodic_contact_suggestion_reward_scale * self.step_dt,
             "stance_contact_suggestion": stance_contact_suggestion * self.cfg.stance_contact_suggestion_reward_scale * self.step_dt,
-            
+            "feet_min_stance_contacts": feet_min_stance_contacts * self.cfg.feet_min_stance_contacts_reward_scale * self.step_dt,
+
+            "fmp_style": fmp_style * getattr(self.cfg, "fmp_style_reward_scale", 0.0) * self.step_dt,
         }
         reward = torch.sum(torch.stack(list(rewards.values())), dim=0)
 
@@ -711,6 +743,10 @@ class LocomotionEnv(DirectRLEnv):
         # Reset observation history
         self._observation_history[env_ids] *= 0.0
 
+        # New episode for the FMP style reward: history refilled at the next step, new noise
+        if self._fmp_style is not None:
+            self._fmp_style.reset(env_ids)
+
         # Resample the global height map bias
         if self.cfg.observation_noise_model:
             global_bias_std = self.cfg.observation_noise_std["height_map_global"][1]
@@ -753,6 +789,12 @@ class LocomotionEnv(DirectRLEnv):
         )
         extras["Episode_Termination/base_contact"] = torch.count_nonzero(self.reset_terminated[env_ids]).item()
         extras["Episode_Termination/time_out"] = torch.count_nonzero(self.reset_time_outs[env_ids]).item()
+        if self._fmp_style is not None:
+            # Projection error of each feature group (last step, mean over the envs) and its frozen normalization
+            group_errors = self._fmp_style.last_group_errors.mean(dim=0)
+            for name, error in zip(FMP_FEATURE_GROUPS, group_errors):
+                extras[f"FMP/error_{name}"] = error.item()
+            extras["FMP/error_norm"] = self._fmp_style.error_norm
         
         if(self._terrain.cfg.terrain_generator is not None and self._terrain.cfg.terrain_generator.curriculum == True):
             extras["Episode_Curriculum/terrain_levels"] = torch.mean(self._terrain.terrain_levels.float())

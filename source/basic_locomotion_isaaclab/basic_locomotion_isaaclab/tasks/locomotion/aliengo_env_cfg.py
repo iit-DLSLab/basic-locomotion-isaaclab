@@ -24,6 +24,8 @@ from isaaclab.physics import PhysxAutoCfg
 from isaaclab.envs import ViewerCfg
 from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.sensors import ImuCfg
+from pathlib import Path
+
 from isaaclab.utils.configclass import configclass
 from isaaclab.utils.noise import GaussianNoiseCfg, NoiseModelWithAdditiveBiasCfg
 from isaaclab.markers.config import VisualizationMarkersCfg
@@ -440,23 +442,23 @@ class AliengoFlatEnvCfg(DirectRLEnvCfg):
 
 
     # Feet reward scale
-    feet_height_clearance_aperiodic_reward_scale = 0.25*0.0  
-    feet_height_clearance_mujoco_aperiodic_reward_scale = 0.25*0.0
-    feet_swing_trajectory_aperiodic_reward_scale = 0.5*0.0
+    feet_height_clearance_aperiodic_reward_scale = 0.0  
+    feet_height_clearance_mujoco_aperiodic_reward_scale = 0.25
+    feet_swing_trajectory_aperiodic_reward_scale = 0.0
     
-    feet_height_clearance_periodic_reward_scale = 0.25*0.0
-    feet_height_clearance_mujoco_periodic_reward_scale = 0.25*0.0
-    feet_swing_trajectory_periodic_reward_scale = 0.5
+    feet_height_clearance_periodic_reward_scale = 0.0
+    feet_height_clearance_mujoco_periodic_reward_scale = 0.0
+    feet_swing_trajectory_periodic_reward_scale = 0.0
     # Swing reference raised by the obstacle ahead of each foot (highest point of the foot height scanner in front of
     # the foot minus the terrain under it), so that the feet are lifted above boxes and steps before reaching them
     feet_swing_obstacle_clearance = True
     feet_swing_obstacle_max_height = 0.18 # [m], the highest obstacle of the rough terrains
     
-    feet_slide_reward_scale = -0.25 * 0.0
+    feet_slide_reward_scale = -0.25
 
     feet_landing_vel_reward_scale = -0.5
     
-    feet_to_hip_distance_reward_scale = 1.5
+    feet_to_hip_distance_reward_scale = 0.0
     # This is used in loocmotion_env.py for the above reward
     desired_hip_offset_y = 0.083
     desired_hip_offset_x = 0.0
@@ -472,20 +474,47 @@ class AliengoFlatEnvCfg(DirectRLEnvCfg):
 
     feet_vertical_surface_contacts_reward_scale = -1.5
 
-    # variables used in feet air time and periodic contact suggestion reward
-    desired_step_freq = 1.4 
-    desired_duty_factor = 0.65
+    desired_gait = "crawl"
+    if(desired_gait == "trot"):
+        # Desired step freq and duty factor (if periodic gait contact suggestion is used)
+        desired_step_freq = 1.4
+        desired_duty_factor = 0.65
+        desired_phase_offset = [0.0, 0.5, 0.5, 0.0] #FL, FR, RL, RR
+        
+        desired_step_freq_max = 2.0
+        step_freq_vel_norm_low = 0.0
+        step_freq_vel_norm_high = commands_lin_vel_x_max
+
+        feet_min_stance_contacts_reward_scale = 0.0
+        feet_min_stance_contacts_grace = 0.05 # [s] air time before a foot counts as lifted (ignores swing hand-over overlaps)
+    else:
+        desired_step_freq = 1.0
+        desired_duty_factor = 0.8
+        desired_phase_offset = [0.5, 1.0, 0.75, 1.25] #FL, FR, RL, RR
+
+        desired_step_freq_max = 1.2
+        step_freq_vel_norm_low = 0.0
+        step_freq_vel_norm_high = commands_lin_vel_x_max
+
+        feet_min_stance_contacts_reward_scale = -1.0
+        feet_min_stance_contacts_grace = 0.05 # [s] air time before a foot counts as lifted (ignores swing hand-over overlaps)
 
     feet_air_time_reward_scale = 0.25
-    feet_air_time_variance_reward_scale = -1.0*0.0
+    feet_air_time_variance_reward_scale = 0.0
 
-    periodic_contact_suggestion_reward_scale = 0.5
-    desired_step_freq_max = 2.0
-    step_freq_vel_norm_low = 0.2
-    step_freq_vel_norm_high = commands_lin_vel_x_max
-    desired_phase_offset = [0.0, 0.5, 0.5, 0.0] #FL, FR, RL, RR
+    periodic_contact_suggestion_reward_scale = 0.0
 
     stance_contact_suggestion_reward_scale = 1.0
+
+    # Flow-Matching Motion Prior style reward (scripts/fmp/README_fmp.md). With scale 0 the prior is not loaded
+    fmp_style_reward_scale = 0.0
+    fmp_prior_path = str(Path(__file__).resolve().parents[5] / "scripts" / "fmp" / "priors" / "aliengo_fmp_crawl.pt")
+    fmp_tau_s = 0.5 # noise level of the projection, in [0, 1]: lower = stronger pull toward the dataset
+    fmp_num_steps = 4 # Euler steps of the projection
+    fmp_kappa = 6.0 # sharpness of the reward kernel
+    fmp_group_weights = {"joints": 3.0} # e.g. {"joints": 2.0}, groups: position, orientation, joints, lin_vel, ang_vel
+    fmp_error_norm_warmup_steps = 1200 # env steps used to estimate the error normalization, then frozen
+    fmp_error_norm = None # fixed e_bar instead of the warmup estimate; dataset total error at tau_s 0.5 is ~0.25 (flat)
 
 
 
