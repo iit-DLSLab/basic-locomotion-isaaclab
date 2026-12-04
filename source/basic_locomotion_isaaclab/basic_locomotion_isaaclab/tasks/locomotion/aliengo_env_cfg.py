@@ -312,10 +312,6 @@ class RMACfg:
     rma_ep_saving_start = 6000
 
 
-# Gait used by AliengoFlatEnvCfg (step frequency, duty factor, phase offsets) and by the gait-dependent rewards
-DESIRED_GAIT = "crawl"  # "trot" or "crawl"
-
-
 @configclass
 class RewardsCfg:
     """Reward scales and parameters (custom_rewards.py). Some parameters are also used elsewhere, as noted next to them."""
@@ -326,13 +322,13 @@ class RewardsCfg:
 
     # Gait: step frequency, duty factor and phase offset of each leg for the periodic rewards. Also used by the clock
     # signal of the observations (observations_cfg.use_clock_signal) and read by the deploy
-    desired_gait = DESIRED_GAIT
+    desired_gait = "crawl"  # "trot" or "crawl"
     if(desired_gait == "trot"):
         # Desired step freq and duty factor (if periodic gait contact suggestion is used)
         desired_step_freq = 1.4
         desired_duty_factor = 0.65
         desired_phase_offset = [0.0, 0.5, 0.5, 0.0] #FL, FR, RL, RR
-        
+
         desired_step_freq_max = 2.0
         step_freq_vel_norm_low = 0.0
         step_freq_vel_norm_high = CommandsCfg().commands_lin_vel_x_max
@@ -416,7 +412,7 @@ class RewardsCfg:
 
     stance_contact_suggestion_reward_scale = 1.0
 
-    feet_min_stance_contacts_reward_scale = -1.0 if DESIRED_GAIT == "crawl" else 0.0
+    feet_min_stance_contacts_reward_scale = -1.0 if desired_gait == "crawl" else 0.0
     feet_min_stance_contacts_grace = 0.05 # [s] air time before a foot counts as lifted (ignores swing hand-over overlaps)
 
     # Flow-Matching Motion Prior style reward (scripts/fmp/README_fmp.md). With scale 0 the prior is not loaded

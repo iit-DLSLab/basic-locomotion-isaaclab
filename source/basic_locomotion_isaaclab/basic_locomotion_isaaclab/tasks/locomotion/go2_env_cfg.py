@@ -338,12 +338,24 @@ class RewardsCfg:
 
     # Gait: step frequency, duty factor and phase offset of each leg for the periodic rewards. Also used by the clock
     # signal of the observations (observations_cfg.use_clock_signal) and read by the deploy
-    desired_step_freq = 1.4 
-    desired_duty_factor = 0.65
-    desired_step_freq_max = 2.0
-    step_freq_vel_norm_low = 0.2
-    step_freq_vel_norm_high = CommandsCfg().commands_lin_vel_x_max
-    desired_phase_offset = [0.0, 0.5, 0.5, 0.0] #FL, FR, RL, RR
+    desired_gait = "trot"  # "trot" or "crawl"
+    if(desired_gait == "trot"):
+        # Desired step freq and duty factor (if periodic gait contact suggestion is used)
+        desired_step_freq = 1.4
+        desired_duty_factor = 0.65
+        desired_phase_offset = [0.0, 0.5, 0.5, 0.0] #FL, FR, RL, RR
+
+        desired_step_freq_max = 2.0
+        step_freq_vel_norm_low = 0.0
+        step_freq_vel_norm_high = CommandsCfg().commands_lin_vel_x_max
+    else:
+        desired_step_freq = 1.0
+        desired_duty_factor = 0.8
+        desired_phase_offset = [0.5, 1.0, 0.75, 1.25] #FL, FR, RL, RR
+
+        desired_step_freq_max = 1.2
+        step_freq_vel_norm_low = 0.0
+        step_freq_vel_norm_high = CommandsCfg().commands_lin_vel_x_max
 
     # Desired swing height of the feet
     desired_feet_height = 0.05
