@@ -69,7 +69,7 @@ def _get_edge_distance(self, points_xy: torch.Tensor) -> torch.Tensor:
     """
     height_grid, height_map_resolution, _, _ = _get_edge_height_grid(self)
     grid_xy = _get_edge_grid_points_xy(self).to(dtype=points_xy.dtype)
-    threshold = self.cfg.feet_edge_height_threshold
+    threshold = self.cfg.rewards_cfg.feet_edge_height_threshold
 
     # Jumps between neighbors along x are segments parallel to y, jumps between neighbors along y are parallel to x
     x_jumps = torch.abs(height_grid[:, :, 1:] - height_grid[:, :, :-1]) > threshold
@@ -98,8 +98,8 @@ def _get_edge_stance_penalty(self, edge_distance: torch.Tensor) -> torch.Tensor:
     (distance = foot_radius), and growing linearly up to (foot_radius + margin) / margin with the foot center on the
     edge (distance = 0). It is not saturated at 1, so that moving an overhanging foot toward the tread always lowers
     the penalty."""
-    margin = self.cfg.feet_edge_stance_margin
-    return torch.clamp((self.cfg.foot_radius + margin - edge_distance) / margin, min=0.0)
+    margin = self.cfg.rewards_cfg.feet_edge_stance_margin
+    return torch.clamp((self.cfg.rewards_cfg.foot_radius + margin - edge_distance) / margin, min=0.0)
 
 
 def _get_riser_grid(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, float]:
@@ -110,11 +110,11 @@ def _get_riser_grid(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, flo
     # Riser tops: cells higher than one of their neighbors by more than the edge threshold
     riser_top = torch.zeros_like(height_grid, dtype=torch.bool)
     x_steps = height_grid[:, :, 1:] - height_grid[:, :, :-1]
-    riser_top[:, :, 1:] |= x_steps > self.cfg.feet_edge_height_threshold
-    riser_top[:, :, :-1] |= -x_steps > self.cfg.feet_edge_height_threshold
+    riser_top[:, :, 1:] |= x_steps > self.cfg.rewards_cfg.feet_edge_height_threshold
+    riser_top[:, :, :-1] |= -x_steps > self.cfg.rewards_cfg.feet_edge_height_threshold
     y_steps = height_grid[:, 1:, :] - height_grid[:, :-1, :]
-    riser_top[:, 1:, :] |= y_steps > self.cfg.feet_edge_height_threshold
-    riser_top[:, :-1, :] |= -y_steps > self.cfg.feet_edge_height_threshold
+    riser_top[:, 1:, :] |= y_steps > self.cfg.rewards_cfg.feet_edge_height_threshold
+    riser_top[:, :-1, :] |= -y_steps > self.cfg.rewards_cfg.feet_edge_height_threshold
 
     # Riser bases: the lowest neighbor of each cell, i.e. the floor in front of the riser face
     padded_grid = F.pad(height_grid.unsqueeze(1), (1, 1, 1, 1), mode="replicate").squeeze(1)
@@ -151,8 +151,8 @@ def _get_feet_riser_proximity(self) -> tuple[torch.Tensor, torch.Tensor]:
     )
 
     # The foot body is the center of the foot sphere, so its bottom is foot_radius below it
-    feet_bottom_z = feet_pos_w[..., 2].unsqueeze(2) - self.cfg.foot_radius
-    height_margin = getattr(self.cfg, "feet_edge_swing_height_margin", 0.01)
+    feet_bottom_z = feet_pos_w[..., 2].unsqueeze(2) - self.cfg.rewards_cfg.foot_radius
+    height_margin = getattr(self.cfg.rewards_cfg, "feet_edge_swing_height_margin", 0.01)
     below_riser_top = riser_top_flat & (feet_bottom_z < riser_top_height - height_margin)
     # A foot resting on the floor in the corner of a riser is not touching the riser face
     above_riser_base = feet_bottom_z > riser_base_height + height_margin
@@ -169,7 +169,7 @@ def _get_feet_riser_proximity(self) -> tuple[torch.Tensor, torch.Tensor]:
         torch.linalg.norm(self._contact_sensor.data.net_forces_w[:, self._feet_contact_sensor_ids, :], dim=-1) > 1.0
     )
     feet_riser_contacts = contacts_foot & (
-        raised_feet_riser_distance <= self.cfg.foot_radius + 0.5 * height_map_resolution
+        raised_feet_riser_distance <= self.cfg.rewards_cfg.foot_radius + 0.5 * height_map_resolution
     )
     return feet_riser_distance, feet_riser_contacts
 
@@ -191,7 +191,7 @@ def _get_foot_scanner_under_foot_mask(self) -> torch.Tensor:
         ray_starts = ray_starts.torch if hasattr(ray_starts, "torch") else ray_starts
         ray_starts_xy = ray_starts[0, :, :2].to(self.device)
         ray_starts_xy = ray_starts_xy - ray_starts_xy.mean(dim=0)
-        half_size = getattr(self.cfg, "feet_terrain_height_half_size", 0.05)
+        half_size = getattr(self.cfg.rewards_cfg, "feet_terrain_height_half_size", 0.05)
         self._foot_scanner_under_foot_mask = torch.all(torch.abs(ray_starts_xy) <= half_size + 1.0e-4, dim=-1)
     return self._foot_scanner_under_foot_mask
 
@@ -241,14 +241,14 @@ def _get_feet_obstacle_heights(self, feet_terrain_height: torch.Tensor) -> torch
     max_ahead = torch.gather(hits[..., 2], 2, highest.clamp(min=0).unsqueeze(-1)).squeeze(-1)
     max_ahead = torch.where(highest >= 0, max_ahead, feet_terrain_height)
 
-    max_height = getattr(self.cfg, "feet_swing_obstacle_max_height", 0.2)
+    max_height = getattr(self.cfg.rewards_cfg, "feet_swing_obstacle_max_height", 0.2)
     return torch.clamp(max_ahead - feet_terrain_height, 0.0, max_height)
 
 
 def _get_feet_clearance_obstacle(self, feet_terrain_height: torch.Tensor) -> torch.Tensor:
     """Return the height of the obstacle ahead of each foot above the terrain under it with
     feet_swing_obstacle_clearance, zero otherwise. Added to desired_feet_height by the feet height clearance rewards."""
-    if getattr(self.cfg, "feet_swing_obstacle_clearance", False):
+    if getattr(self.cfg.rewards_cfg, "feet_swing_obstacle_clearance", False):
         return _get_feet_obstacle_heights(self, feet_terrain_height)
     return torch.zeros_like(feet_terrain_height)
 
@@ -259,13 +259,13 @@ def _get_feet_swing_reference(self, feet_terrain_height: torch.Tensor, swing_pro
     Raised cosine of height desired_feet_height: zero height and zero vertical velocity at liftoff and touchdown, peak
     at mid swing. With feet_swing_obstacle_clearance, the height of the obstacle ahead of the foot is added with a
     half sine, so that the foot is lifted above it before reaching it and still lands on the terrain under it."""
-    feet_z_ref = 0.5 * self.cfg.desired_feet_height * (1.0 - torch.cos(2.0 * torch.pi * swing_progress))
-    if getattr(self.cfg, "feet_swing_obstacle_clearance", False):
+    feet_z_ref = 0.5 * self.cfg.rewards_cfg.desired_feet_height * (1.0 - torch.cos(2.0 * torch.pi * swing_progress))
+    if getattr(self.cfg.rewards_cfg, "feet_swing_obstacle_clearance", False):
         obstacle = _get_feet_obstacle_heights(self, feet_terrain_height)
         feet_z_ref = feet_z_ref + obstacle * torch.sin(torch.pi * swing_progress)
     # Fixed tolerance (an error of half desired_feet_height gives exp(-1)). It does not grow with the obstacle, otherwise
     # staying a few cm below the reference over an obstacle would cost almost nothing
-    return feet_z_ref, torch.full_like(feet_z_ref, 0.5 * self.cfg.desired_feet_height)
+    return feet_z_ref, torch.full_like(feet_z_ref, 0.5 * self.cfg.rewards_cfg.desired_feet_height)
 
 
 def track_height_exp(self) -> torch.Tensor:
@@ -274,8 +274,8 @@ def track_height_exp(self) -> torch.Tensor:
     height_data_scanner = torch.clip(height_data_scanner, min=-5, max=5)
     mean_height_ray = torch.mean(height_data_scanner, dim=1)
 
-    # The base pose command adds a height offset (zero while walking or with cfg.use_base_pose_commands False)
-    desired_base_height = self.cfg.desired_base_height + self._base_pose_commands[:, 0]
+    # The base pose command adds a height offset (zero while walking or with cfg.commands_cfg.use_base_pose_commands False)
+    desired_base_height = self.cfg.rewards_cfg.desired_base_height + self._base_pose_commands[:, 0]
     height_error = torch.square(desired_base_height + mean_height_ray - self._robot.data.root_state_w[:, 2])
     height_error_mapped = torch.exp(-height_error / 0.01)
     return height_error_mapped
@@ -324,7 +324,7 @@ def track_orientation_l2(self) -> torch.Tensor:
     root_roll_w = torch.atan2(torch.sin(root_roll_w), torch.cos(root_roll_w))
     root_pitch_w = torch.atan2(torch.sin(root_pitch_w), torch.cos(root_pitch_w))
 
-    # The base pose command adds a roll and pitch offset (zero while walking or with cfg.use_base_pose_commands False)
+    # The base pose command adds a roll and pitch offset (zero while walking or with cfg.commands_cfg.use_base_pose_commands False)
     desired_roll = terrain_roll + self._base_pose_commands[:, 1]
     desired_pitch = terrain_pitch + self._base_pose_commands[:, 2]
     base_orientation = torch.square(desired_pitch - root_pitch_w) + torch.square(desired_roll - root_roll_w)
@@ -497,12 +497,12 @@ def feet_height_clearance_aperiodic(self) -> torch.Tensor:
     should_move = torch.norm(self._commands[:, :3], dim=1) > 0.01
 
     # Desired swing height, raised by the obstacle ahead of the foot with feet_swing_obstacle_clearance
-    feet_z_desired = self.cfg.desired_feet_height + _get_feet_clearance_obstacle(self, feet_terrain_height)
+    feet_z_desired = self.cfg.rewards_cfg.desired_feet_height + _get_feet_clearance_obstacle(self, feet_terrain_height)
     feet_z_target_error = (
         feet_z_desired
         + feet_terrain_height
         # The foot body is the center of the foot sphere: the target is for the foot bottom, foot_radius below it
-        + self.cfg.foot_radius
+        + self.cfg.rewards_cfg.foot_radius
         - self._robot.data.body_pos_w[:, self._feet_ids_robot, 2]
     )
     feet_z_target_error = torch.where(feet_z_target_error < 0.0, feet_z_target_error * 0.2, feet_z_target_error)
@@ -520,12 +520,12 @@ def feet_height_clearance_periodic(self) -> torch.Tensor:
     contact_periodic_on = self._phase_signal < self._duty_factor
 
     # Desired swing height, raised by the obstacle ahead of the foot with feet_swing_obstacle_clearance
-    feet_z_desired = self.cfg.desired_feet_height + _get_feet_clearance_obstacle(self, feet_terrain_height)
+    feet_z_desired = self.cfg.rewards_cfg.desired_feet_height + _get_feet_clearance_obstacle(self, feet_terrain_height)
     feet_z_target_error = (
         feet_z_desired
         + feet_terrain_height
         # The foot body is the center of the foot sphere: the target is for the foot bottom, foot_radius below it
-        + self.cfg.foot_radius
+        + self.cfg.rewards_cfg.foot_radius
         - self._robot.data.body_pos_w[:, self._feet_ids_robot, 2]
     )
     feet_z_target_error = torch.where(feet_z_target_error < 0.0, feet_z_target_error * 0.2, feet_z_target_error)
@@ -562,8 +562,8 @@ def feet_height_clearance_mujoco_aperiodic(self) -> torch.Tensor:
     # peak is compared with the obstacle it had to clear and not only with the terrain where the foot is now
     obstacle_top = feet_terrain_height + _get_feet_clearance_obstacle(self, feet_terrain_height)
     self._swing_obstacle_top = torch.where(is_contact, obstacle_top, torch.max(self._swing_obstacle_top, obstacle_top))
-    feet_z_desired = self.cfg.desired_feet_height + torch.clamp(self._swing_obstacle_top - feet_terrain_height, min=0.0)
-    feet_z_target_error_mujoco = feet_z_desired + feet_terrain_height + self.cfg.foot_radius - self._swing_peak
+    feet_z_desired = self.cfg.rewards_cfg.desired_feet_height + torch.clamp(self._swing_obstacle_top - feet_terrain_height, min=0.0)
+    feet_z_target_error_mujoco = feet_z_desired + feet_terrain_height + self.cfg.rewards_cfg.foot_radius - self._swing_peak
     feet_z_target_error_mujoco = torch.where(
         feet_z_target_error_mujoco < 0.0, feet_z_target_error_mujoco * 0.2, feet_z_target_error_mujoco
     )
@@ -593,11 +593,11 @@ def feet_height_clearance_mujoco_periodic(self) -> torch.Tensor:
     self._swing_obstacle_top_periodic = torch.where(
         contact_periodic_on, obstacle_top, torch.max(self._swing_obstacle_top_periodic, obstacle_top)
     )
-    feet_z_desired = self.cfg.desired_feet_height + torch.clamp(
+    feet_z_desired = self.cfg.rewards_cfg.desired_feet_height + torch.clamp(
         self._swing_obstacle_top_periodic - feet_terrain_height, min=0.0
     )
     feet_z_target_error_mujoco_periodic = (
-        feet_z_desired + feet_terrain_height + self.cfg.foot_radius - self._swing_peak_periodic
+        feet_z_desired + feet_terrain_height + self.cfg.rewards_cfg.foot_radius - self._swing_peak_periodic
     )
     feet_z_target_error_mujoco_periodic = torch.where(
         feet_z_target_error_mujoco_periodic < 0.0,
@@ -640,7 +640,7 @@ def feet_swing_trajectory_periodic(self) -> torch.Tensor:
     feet_z_ref, feet_z_std = _get_feet_swing_reference(self, feet_terrain_height, swing_progress)
 
     # The foot body is the center of the foot sphere, so it sits foot_radius above the terrain in stance
-    feet_z = self._robot.data.body_pos_w[:, self._feet_ids_robot, 2] - feet_terrain_height - self.cfg.foot_radius
+    feet_z = self._robot.data.body_pos_w[:, self._feet_ids_robot, 2] - feet_terrain_height - self.cfg.rewards_cfg.foot_radius
     feet_z_target_error = feet_z_ref - feet_z
     # Stepping higher than the reference is penalized less than stepping lower, as in the feet height clearance rewards
     feet_z_target_error = torch.where(feet_z_target_error < 0.0, feet_z_target_error * 0.2, feet_z_target_error)
@@ -671,7 +671,7 @@ def feet_swing_trajectory_aperiodic(self) -> torch.Tensor:
     feet_z_ref, feet_z_std = _get_feet_swing_reference(self, feet_terrain_height, swing_progress)
 
     # The foot body is the center of the foot sphere, so it sits foot_radius above the terrain in stance
-    feet_z = self._robot.data.body_pos_w[:, self._feet_ids_robot, 2] - feet_terrain_height - self.cfg.foot_radius
+    feet_z = self._robot.data.body_pos_w[:, self._feet_ids_robot, 2] - feet_terrain_height - self.cfg.rewards_cfg.foot_radius
     feet_z_target_error = feet_z_ref - feet_z
     # Stepping higher than the reference is penalized less than stepping lower, as in the feet height clearance rewards
     feet_z_target_error = torch.where(feet_z_target_error < 0.0, feet_z_target_error * 0.2, feet_z_target_error)
@@ -770,8 +770,8 @@ def feet_edge_swing(self) -> torch.Tensor:
     in_stance = contacts_foot & ~feet_riser_contacts
 
     # 1 when touching the riser face, 0 once feet_edge_swing_margin away from it
-    margin = getattr(self.cfg, "feet_edge_swing_margin", 0.04)
-    too_close = torch.clamp((self.cfg.foot_radius + margin - feet_riser_distance) / margin, 0.0, 1.0)
+    margin = getattr(self.cfg.rewards_cfg, "feet_edge_swing_margin", 0.04)
+    too_close = torch.clamp((self.cfg.rewards_cfg.foot_radius + margin - feet_riser_distance) / margin, 0.0, 1.0)
 
     feet_edge_swing = torch.sum(too_close * ~in_stance, dim=1)
     return feet_edge_swing
@@ -817,7 +817,7 @@ def feet_min_stance_contacts(self) -> torch.Tensor:
     A trot step costs 1, a flight phase up to 3. A penalty and not a reward, so standing on 4 feet earns nothing.
     A foot counts as in the air only after `feet_min_stance_contacts_grace` seconds, so the short overlaps at the swing
     hand-over of a crawl are not penalized, while a trot swing (~0.2 s) still is."""
-    grace = getattr(self.cfg, "feet_min_stance_contacts_grace", 0.05)
+    grace = getattr(self.cfg.rewards_cfg, "feet_min_stance_contacts_grace", 0.05)
     air_time = self._contact_sensor.data.current_air_time[:, self._feet_contact_sensor_ids]
     num_feet_in_air = torch.sum(air_time > grace, dim=1)
     return torch.clamp(num_feet_in_air - 1, min=0).float()

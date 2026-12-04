@@ -57,15 +57,15 @@ class LocomotionPolicyWrapper:
         # Base pose commands (height offset from desired_base_height [m], roll [rad], pitch [rad]), see
         # use_base_pose_commands in the env cfg. As in training they are active only while standing, and zero while walking.
         # ref_base_pose can be set from outside (e.g. the console) or passed to compute_control
-        self.use_base_pose_commands = config.training_env.get("use_base_pose_commands", False)
+        self.use_base_pose_commands = config.training_env["commands_cfg"].get("use_base_pose_commands", False)
         self.base_pose_commands_size = 3 if self.use_base_pose_commands else 0
         self.ref_base_pose = np.zeros(3)
         self.filtered_base_pose = np.zeros(3)
         if(self.use_base_pose_commands):
             self.base_pose_range = np.array([
-                config.training_env["base_pose_commands_height_range"],
-                config.training_env["base_pose_commands_roll_range"],
-                config.training_env["base_pose_commands_pitch_range"],
+                config.training_env["commands_cfg"]["base_pose_commands_height_range"],
+                config.training_env["commands_cfg"]["base_pose_commands_roll_range"],
+                config.training_env["commands_cfg"]["base_pose_commands_pitch_range"],
             ])
         else:
             self.base_pose_range = np.zeros(3)
@@ -74,7 +74,7 @@ class LocomotionPolicyWrapper:
 
 
         # RL controller initialization -------------------------------------------------------------
-        self.action_scale = config.training_env["action_scale"]
+        self.action_scale = config.training_env["actions_cfg"]["action_scale"]
         self.past_rl_actions = np.zeros(12)
 
         keyframe_id = mujoco.mj_name2id(mjModel, mujoco.mjtObj.mjOBJ_KEY, "home")
@@ -82,13 +82,13 @@ class LocomotionPolicyWrapper:
         self.default_joint_pos_leg = standUp_qpos[7:19]
 
         # Observation space initialization -------------------------------------------------------
-        self.observation_space = config.training_env["single_observation_space"]
+        self.observation_space = config.training_env["observations_cfg"]["single_observation_space"]
 
-        self.use_clock_signal = config.training_env["use_clock_signal"]
+        self.use_clock_signal = config.training_env["observations_cfg"]["use_clock_signal"]
         # The clock is either the raw phase of each leg (4 values, older policies) or its sin and cos (8 values).
         # The proprioceptive part of the observation is 48 values (+3 with the base pose commands), the clock takes the rest.
         self.clock_size = (
-            int(config.training_env["single_observation_space"]) - 48 - self.base_pose_commands_size
+            int(config.training_env["observations_cfg"]["single_observation_space"]) - 48 - self.base_pose_commands_size
             if self.use_clock_signal else 0
         )
 
@@ -97,13 +97,13 @@ class LocomotionPolicyWrapper:
         # desired_step_freq (at/below step_freq_vel_norm_low) up to desired_step_freq_max
         # (at/above step_freq_vel_norm_high). Falls back to a fixed 1.4 Hz step frequency
         # (no ramp) for policies exported before these fields existed. See compute_control().
-        self.desired_step_freq = config.training_env.get("desired_step_freq", 1.4)
-        self.desired_step_freq_max = config.training_env.get("desired_step_freq_max", self.desired_step_freq)
-        self.step_freq_vel_norm_low = config.training_env.get("step_freq_vel_norm_low", 0.0)
-        self.step_freq_vel_norm_high = config.training_env.get("step_freq_vel_norm_high", 1.0)
+        self.desired_step_freq = config.training_env["rewards_cfg"].get("desired_step_freq", 1.4)
+        self.desired_step_freq_max = config.training_env["rewards_cfg"].get("desired_step_freq_max", self.desired_step_freq)
+        self.step_freq_vel_norm_low = config.training_env["rewards_cfg"].get("step_freq_vel_norm_low", 0.0)
+        self.step_freq_vel_norm_high = config.training_env["rewards_cfg"].get("step_freq_vel_norm_high", 1.0)
         self.step_freq = self.desired_step_freq
-        self.duty_factor = config.training_env["desired_duty_factor"]
-        self.phase_offset = np.array(config.training_env["desired_phase_offset"])
+        self.duty_factor = config.training_env["rewards_cfg"]["desired_duty_factor"]
+        self.phase_offset = np.array(config.training_env["rewards_cfg"]["desired_phase_offset"])
         self.phase_signal = self.phase_offset.copy()
 
         # When walking starts the clock jumps from the standing value (-1) to the phase, and the policy answers with
@@ -111,19 +111,19 @@ class LocomotionPolicyWrapper:
         self.clock_blend_time = 0.3
         self.time_since_start = 0.0
 
-        self.desired_clip_actions = config.training_env["desired_clip_actions"]
+        self.desired_clip_actions = config.training_env["actions_cfg"]["desired_clip_actions"]
 
-        self.use_filter_actions = config.training_env["use_filter_actions"]
+        self.use_filter_actions = config.training_env["actions_cfg"]["use_filter_actions"]
         # Policies exported before action_filter_alpha existed use the old 2-tap filter on the raw actions
-        self.action_filter_alpha = config.training_env.get("action_filter_alpha", None)
+        self.action_filter_alpha = config.training_env["actions_cfg"].get("action_filter_alpha", None)
         self.filtered_rl_actions = np.zeros(12)
 
 
-        self.use_observation_history = config.training_env["use_observation_history"]
-        self.history_length = config.training_env["history_length"]
+        self.use_observation_history = config.training_env["observations_cfg"]["use_observation_history"]
+        self.history_length = config.training_env["observations_cfg"]["history_length"]
         if(self.use_observation_history):
             self.observation_space = self.observation_space * self.history_length
-        single_observation_space = int(config.training_env["single_observation_space"])
+        single_observation_space = int(config.training_env["observations_cfg"]["single_observation_space"])
         self._observation_history = np.zeros((self.history_length, single_observation_space), dtype=np.float32)
 
         # vision policies are the ones trained with the perceptive height scanner
@@ -132,15 +132,15 @@ class LocomotionPolicyWrapper:
         # RMA
         if(config.training_env["use_rma"] == True):
             self._rma_network = load_supervised_network(getattr(config, "rma_network_path", config.rma_network))
-            self.rma_history_length = int(config.training_env["rma_history_length"])
-            single_rma_observation_space = int(config.training_env["single_rma_observation_space"])
+            self.rma_history_length = int(config.training_env["rma_cfg"]["rma_history_length"])
+            single_rma_observation_space = int(config.training_env["rma_cfg"]["single_rma_observation_space"])
             self._observation_history_rma = np.zeros((self.rma_history_length, single_rma_observation_space), dtype=np.float32)
 
         # Learned State Estimator
         if(config.training_env["base_state_source"] == "concurrent_se"):
             self._concurrent_state_est_network = load_supervised_network(config.concurrent_state_est_network)
-            single_concurrent_state_est_observation_space = int(config.training_env["single_concurrent_state_est_observation_space"])
-            concurrent_state_est_history_length = int(config.training_env.get("concurrent_state_est_history_length", self.history_length))
+            single_concurrent_state_est_observation_space = int(config.training_env["concurrent_state_est_cfg"]["single_concurrent_state_est_observation_space"])
+            concurrent_state_est_history_length = int(config.training_env["concurrent_state_est_cfg"].get("concurrent_state_est_history_length", self.history_length))
             self._observation_history_concurrent_state_est = np.zeros((concurrent_state_est_history_length, single_concurrent_state_est_observation_space), dtype=np.float32)
 
 

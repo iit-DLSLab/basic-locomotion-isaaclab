@@ -36,7 +36,7 @@ The dataset fps must match the policy `step_dt` (Aliengo: 200 Hz physics, decima
 
 ## Train a policy with the style reward
 
-Set the scale in the env cfg (e.g. [aliengo_env_cfg.py](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/aliengo_env_cfg.py)); with 0 the prior is not loaded:
+Set the scale in the `RewardsCfg` of the env cfg (e.g. [aliengo_env_cfg.py](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/aliengo_env_cfg.py)); with 0 the prior is not loaded:
 
 ```python
 fmp_style_reward_scale = 1.0

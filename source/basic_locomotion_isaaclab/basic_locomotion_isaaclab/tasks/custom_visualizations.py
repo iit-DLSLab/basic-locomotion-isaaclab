@@ -16,7 +16,7 @@ from .custom_rewards import (
 
 def _set_debug_vis_impl(self, debug_vis: bool):
     show_stance_zone = (
-        debug_vis and getattr(self.cfg, "visualize_feet_edge_stance_zone", False) and _has_edge_map(self)
+        debug_vis and getattr(self.cfg.rewards_cfg, "visualize_feet_edge_stance_zone", False) and _has_edge_map(self)
     )
     if show_stance_zone and self._feet_edge_stance_visualizer is None:
         # One dot per point of the edge height grid: black where a stance foot is penalized by feet_edge_stance,
@@ -39,13 +39,13 @@ def _set_debug_vis_impl(self, debug_vis: bool):
     if self._feet_edge_stance_visualizer is not None:
         self._feet_edge_stance_visualizer.set_visibility(show_stance_zone)
 
-    show_swing_zone = debug_vis and getattr(self.cfg, "visualize_feet_edge_swing_zone", False) and _has_edge_map(self)
+    show_swing_zone = debug_vis and getattr(self.cfg.rewards_cfg, "visualize_feet_edge_swing_zone", False) and _has_edge_map(self)
     if show_swing_zone and self._feet_edge_swing_visualizer is None:
         # A swing foot is penalized by feet_edge_swing as soon as its sphere enters one of these cylinders, which
         # surround each riser top cell up to feet_edge_swing_margin in front of the riser face. The cylinder height
         # is set per riser when visualizing, so the prototype is 1 m high.
         zone_radius = 0.5 * self._edge_height_scanner.cfg.pattern_cfg.resolution + getattr(
-            self.cfg, "feet_edge_swing_margin", 0.04
+            self.cfg.rewards_cfg, "feet_edge_swing_margin", 0.04
         )
         feet_edge_swing_marker_cfg = VisualizationMarkersCfg(
             prim_path="/Visuals/FeetEdgeSwingZone",
@@ -66,7 +66,7 @@ def _set_debug_vis_impl(self, debug_vis: bool):
 
     show_height_map = (
         debug_vis
-        and getattr(self.cfg, "visualize_height_map_with_noise", False)
+        and getattr(self.cfg, "visualize_perceptive_height_with_noise", False)
         and getattr(self.cfg, "perceptive_height_scanner", None) is not None
     )
     if show_height_map and self._height_map_visualizer is None:
@@ -93,7 +93,7 @@ def _set_debug_vis_impl(self, debug_vis: bool):
 
 def _debug_vis_callback(self, event):
     if self._height_map_visualizer is not None and self._height_map_visualizer.is_visible():
-        _visualize_height_map_with_noise(self)
+        _visualize_perceptive_height_with_noise(self)
     if not _has_edge_map(self):
         return
     if self._feet_edge_stance_visualizer is not None and self._feet_edge_stance_visualizer.is_visible():
@@ -102,7 +102,7 @@ def _debug_vis_callback(self, event):
         _visualize_feet_edge_swing_zone(self)
 
 
-def _visualize_height_map_with_noise(self):
+def _visualize_perceptive_height_with_noise(self):
     # The policy observation is only available after the first step
     obs_buf = getattr(self, "obs_buf", None)
     if obs_buf is None or "policy" not in obs_buf:
@@ -113,7 +113,7 @@ def _visualize_height_map_with_noise(self):
     num_rays = clean.shape[1]
 
     # The height map is the last term of the policy observation, before the RMA one
-    rma_size = self.cfg.rma_output_space if self.cfg.use_rma else 0
+    rma_size = self.cfg.rma_cfg.rma_output_space if self.cfg.use_rma else 0
     height_map_end = obs_buf["policy"].shape[1] - rma_size
     height_data = obs_buf["policy"][:, height_map_end - num_rays:height_map_end]
 
@@ -144,7 +144,7 @@ def _visualize_feet_edge_swing_zone(self):
     valid_riser = riser_top & torch.isfinite(riser_xy).all(dim=1)
 
     # From the floor at the base of the riser up to the height below which feet_edge_swing penalizes the foot bottom
-    zone_top = riser_top_height.reshape(-1) - getattr(self.cfg, "feet_edge_swing_height_margin", 0.01)
+    zone_top = riser_top_height.reshape(-1) - getattr(self.cfg.rewards_cfg, "feet_edge_swing_height_margin", 0.01)
     zone_bottom = riser_base_height.reshape(-1)
 
     # Every grid cell gets a marker so that their number does not change, the cells that are not risers are hidden

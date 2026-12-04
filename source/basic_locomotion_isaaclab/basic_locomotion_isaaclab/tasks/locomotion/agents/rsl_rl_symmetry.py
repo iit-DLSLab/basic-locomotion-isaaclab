@@ -77,7 +77,7 @@ def proprioceptive_step(env):
     if env._use_base_pose_commands:
         terms += [([0, 1, 2], [1.0, -1.0, 1.0])]  # base pose commands: height offset, roll, pitch
     terms += [joints(names, cfg.symmetry_joint_signs)] * 3  # joint positions, joint velocities, last actions
-    if cfg.use_clock_signal:
+    if cfg.observations_cfg.use_clock_signal:
         terms += [per_foot()] * 2  # sin, cos of the phase of each foot
     return terms
 
@@ -95,26 +95,26 @@ def privileged(env):
     terms += [invariant(2)]  # height error, terrain pitch
     terms += [per_foot()] * 4  # contacts, air time, contact time, foot height error
     terms += [height_map(env.cfg.pose_height_scanner)]
-    if getattr(env.cfg, "use_privileged_feet_edge_distance", False) and hasattr(env, "_edge_height_scanner"):
+    if hasattr(env, "_edge_height_scanner"):
         terms += [per_foot()]  # distance of each foot from the closest terrain edge
     return terms
 
 
 def rma(env):
     """custom_observations._get_privileged_observation_rma."""
-    assert not env.cfg.rma_use_latent_space, "The RMA latent (random projection) has no mirror: disable the symmetry"
+    assert not env.cfg.rma_cfg.rma_use_latent_space, "The RMA latent (random projection) has no mirror: disable the symmetry"
     names = list(env._robot.joint_names)  # the friction coefficients are in the articulation joint order
     return gains(env) + [joints(names, None)] * 2  # gains, static friction, viscous friction
 
 
 def observation_group(env, group: str):
     cfg = env.cfg
-    terms = proprioceptive_step(env) * cfg.history_length
+    terms = proprioceptive_step(env) * cfg.observations_cfg.history_length
     if group == "common":
         return terms
     if getattr(cfg, "perceptive_height_scanner", None) is not None:
         terms += [height_map(cfg.perceptive_height_scanner)]
-    if group == "critic" and cfg.use_asymmetric_ppo:
+    if group == "critic" and cfg.observations_cfg.use_asymmetric_ppo:
         terms += privileged(env)
     if group == "policy" and cfg.use_rma:
         terms += rma(env)

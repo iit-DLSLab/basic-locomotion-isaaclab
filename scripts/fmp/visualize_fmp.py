@@ -111,7 +111,7 @@ PROJECTION_COLOR = (0.15, 0.75, 0.25)  # green
 def main(env_cfg: DirectRLEnvCfg):
     num_envs = 2 if args_cli.mode == "project" else 1
     env_cfg.scene.num_envs = num_envs
-    env_cfg.fmp_style_reward_scale = 0.0  # the env must not load the prior by itself
+    env_cfg.rewards_cfg.fmp_style_reward_scale = 0.0  # the env must not load the prior by itself
 
     env = gym.make(args_cli.task, cfg=env_cfg)
     robot = env.unwrapped._robot
@@ -119,7 +119,7 @@ def main(env_cfg: DirectRLEnvCfg):
     device = env.unwrapped.device
     env_origins = env.unwrapped._terrain.env_origins
 
-    prior_path = args_cli.prior or getattr(env_cfg, "fmp_prior_path", None)
+    prior_path = args_cli.prior or getattr(env_cfg.rewards_cfg, "fmp_prior_path", None)
     assert prior_path is not None, "No fmp_prior_path in the env cfg: pass --prior"
     prior = fmp.FlowMatchingMotionPrior.load(prior_path, device)
     H, dt = prior.num_frames, prior.dt
@@ -152,13 +152,13 @@ def main(env_cfg: DirectRLEnvCfg):
         start_height = clip_pos[H - 1, 2].item()
         queue = []  # generated frames still to show
     else:
-        tau_s = args_cli.tau_s if args_cli.tau_s is not None else getattr(env_cfg, "fmp_tau_s", 0.5)
-        num_steps = args_cli.num_steps if args_cli.num_steps is not None else getattr(env_cfg, "fmp_num_steps", 4)
-        kappa = args_cli.kappa if args_cli.kappa is not None else getattr(env_cfg, "fmp_kappa", 6.0)
+        tau_s = args_cli.tau_s if args_cli.tau_s is not None else getattr(env_cfg.rewards_cfg, "fmp_tau_s", 0.5)
+        num_steps = args_cli.num_steps if args_cli.num_steps is not None else getattr(env_cfg.rewards_cfg, "fmp_num_steps", 4)
+        kappa = args_cli.kappa if args_cli.kappa is not None else getattr(env_cfg.rewards_cfg, "fmp_kappa", 6.0)
         # The reward of the env: style env 0 = perturbed clip (shown), style env 1 = clean clip (reference)
         style = fmp.FMPStyleReward(
             prior_path, 2, device, tau_s=tau_s, num_steps=num_steps, kappa=kappa,
-            group_weights=getattr(env_cfg, "fmp_group_weights", None), error_norm_warmup_steps=0,
+            group_weights=getattr(env_cfg.rewards_cfg, "fmp_group_weights", None), error_norm_warmup_steps=0,
         )
         style.error_norm = args_cli.error_norm if args_cli.error_norm is not None else 1.0
         perturbed_joints = clip_joints + args_cli.joint_offset + args_cli.joint_noise * torch.randn_like(clip_joints)
