@@ -287,9 +287,9 @@ def _sample_random_commands(self, env_ids: torch.Tensor | None = None) -> torch.
     num_commands = self.num_envs if env_ids is None else env_ids.shape[0]
     commands = torch.empty(num_commands, self._commands.shape[1], device=self.device, dtype=self._commands.dtype)
     commands.uniform_(-1.0, 1.0)
-    commands[:, 0] *= self.cfg.commands_lin_vel_x_max
-    commands[:, 1] *= self.cfg.commands_lin_vel_y_max
-    commands[:, 2] *= self.cfg.commands_ang_vel_z_max
+    commands[:, 0] *= self.cfg.commands_cfg.commands_lin_vel_x_max
+    commands[:, 1] *= self.cfg.commands_cfg.commands_lin_vel_y_max
+    commands[:, 2] *= self.cfg.commands_cfg.commands_ang_vel_z_max
     return commands
 
 
@@ -327,18 +327,18 @@ def _get_new_random_commands(self, env_ids: torch.Tensor | None = None):
 
 
 def _sample_random_base_pose_commands(self, num_commands: int) -> torch.Tensor:
-    # [height offset from cfg.desired_base_height, roll, pitch], uniform in +/- the cfg ranges
+    # [height offset from cfg.rewards_cfg.desired_base_height, roll, pitch], uniform in +/- the cfg ranges
     ranges = torch.tensor(
         [
-            self.cfg.base_pose_commands_height_range,
-            self.cfg.base_pose_commands_roll_range,
-            self.cfg.base_pose_commands_pitch_range,
+            self.cfg.commands_cfg.base_pose_commands_height_range,
+            self.cfg.commands_cfg.base_pose_commands_roll_range,
+            self.cfg.commands_cfg.base_pose_commands_pitch_range,
         ],
         device=self.device,
     )
     commands = torch.empty(num_commands, 3, device=self.device).uniform_(-1.0, 1.0) * ranges
     # Some envs get the nominal pose, so standing still at the nominal pose is still learned
-    is_nominal = torch.rand(num_commands, 1, device=self.device) < self.cfg.base_pose_commands_zero_prob
+    is_nominal = torch.rand(num_commands, 1, device=self.device) < self.cfg.commands_cfg.base_pose_commands_zero_prob
     return commands * ~is_nominal
 
 
@@ -349,7 +349,7 @@ def _get_new_random_base_pose_commands(self, env_ids: torch.Tensor | None = None
     # Resample at reset and periodically during the episode
     if env_ids is not None:
         self._base_pose_commands_sampled[env_ids] = _sample_random_base_pose_commands(self, env_ids.shape[0])
-    resample_interval = max(int(round(self.cfg.base_pose_commands_resample_time_s / self.step_dt)), 1)
+    resample_interval = max(int(round(self.cfg.commands_cfg.base_pose_commands_resample_time_s / self.step_dt)), 1)
     resample = (self.episode_length_buf % resample_interval == 0) & (self.episode_length_buf > 0)
     resample_ids = resample.nonzero(as_tuple=False).squeeze(-1)
     if resample_ids.numel() > 0:

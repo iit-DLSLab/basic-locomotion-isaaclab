@@ -63,14 +63,14 @@ def _get_concurrent_state_estimation(self):
     # Prediction
     num_episode_from_start = self.common_step_counter / 24. #self.max_episode_length #HACK this should be taken from rsl rl
     num_final_episode_from_start = 8000.
-    if num_episode_from_start > self.cfg.concurrent_state_est_ep_saving_start:
+    if num_episode_from_start > self.cfg.concurrent_state_est_cfg.concurrent_state_est_ep_saving_start:
         with torch.no_grad():
             prediction_concurrent_state_est = self._concurrent_state_est_network(obs_concurrent_state_est)
         linear_velocity_b = prediction_concurrent_state_est[:, :3]
         # Optional smooth transition: in the first interval after the start, blend ground truth
         # and prediction with a weight alpha on the ground truth decreasing linearly from 1 to 0
-        if getattr(self.cfg, "concurrent_state_est_blend_transition", False):
-            progress = (num_episode_from_start - self.cfg.concurrent_state_est_ep_saving_start) / self.cfg.concurrent_state_est_ep_saving_interval
+        if getattr(self.cfg.concurrent_state_est_cfg, "concurrent_state_est_blend_transition", False):
+            progress = (num_episode_from_start - self.cfg.concurrent_state_est_cfg.concurrent_state_est_ep_saving_start) / self.cfg.concurrent_state_est_cfg.concurrent_state_est_ep_saving_interval
             alpha = max(0.0, 1.0 - progress)
             if alpha > 0.0:
                 linear_velocity_b = alpha * self._robot.data.root_lin_vel_b + (1.0 - alpha) * linear_velocity_b
@@ -78,12 +78,12 @@ def _get_concurrent_state_estimation(self):
         linear_velocity_b = self._robot.data.root_lin_vel_b
 
     # Train at some interval
-    if (num_episode_from_start % self.cfg.concurrent_state_est_ep_saving_interval == 0 and
-        num_episode_from_start > self.cfg.concurrent_state_est_ep_saving_start - 1 and
+    if (num_episode_from_start % self.cfg.concurrent_state_est_cfg.concurrent_state_est_ep_saving_interval == 0 and
+        num_episode_from_start > self.cfg.concurrent_state_est_cfg.concurrent_state_est_ep_saving_start - 1 and
             num_episode_from_start < num_final_episode_from_start - 500):  # Adjust the interval as needed
-        self._concurrent_state_est_network.train_network(batch_size=self.cfg.concurrent_state_est_batch_size,
-                                                        epochs=self.cfg.concurrent_state_est_train_epochs,
-                                                        learning_rate=self.cfg.concurrent_state_est_lr, device=self.device)
+        self._concurrent_state_est_network.train_network(batch_size=self.cfg.concurrent_state_est_cfg.concurrent_state_est_batch_size,
+                                                        epochs=self.cfg.concurrent_state_est_cfg.concurrent_state_est_train_epochs,
+                                                        learning_rate=self.cfg.concurrent_state_est_cfg.concurrent_state_est_lr, device=self.device)
         # Save the network
         self._concurrent_state_est_network.save_network(_supervised_network_path(self, "concurrent_state_estimator.pth"), self.device)
 
@@ -120,7 +120,7 @@ def _get_rma(self):
 
     outputs_rma = _get_privileged_observation_rma(self)
 
-    if self.cfg.rma_use_latent_space:
+    if self.cfg.rma_cfg.rma_use_latent_space:
         with torch.no_grad():
             target_rma = self._rma_latent_encoder.encode(outputs_rma)
     else:
@@ -131,7 +131,7 @@ def _get_rma(self):
     # Prediction
     num_episode_from_start = self.common_step_counter / 24. #self.max_episode_length #HACK this should be taken from rsl rl
     num_final_episode_from_start = 8000.
-    if num_episode_from_start > self.cfg.rma_ep_saving_start:
+    if num_episode_from_start > self.cfg.rma_cfg.rma_ep_saving_start:
         with torch.no_grad():
             prediction_rma = self._rma_network(obs)
         obs_rma = prediction_rma
@@ -139,12 +139,12 @@ def _get_rma(self):
         obs_rma = target_rma
 
     # Train at some interval
-    if (num_episode_from_start % self.cfg.rma_ep_saving_interval == 0 and
-        num_episode_from_start > self.cfg.rma_ep_saving_start - 1 and
+    if (num_episode_from_start % self.cfg.rma_cfg.rma_ep_saving_interval == 0 and
+        num_episode_from_start > self.cfg.rma_cfg.rma_ep_saving_start - 1 and
             num_episode_from_start < num_final_episode_from_start - 500):  # Adjust the interval as needed
-        self._rma_network.train_network(batch_size=self.cfg.rma_batch_size,
-                                        epochs=self.cfg.rma_train_epochs,
-                                        learning_rate=self.cfg.rma_lr,
+        self._rma_network.train_network(batch_size=self.cfg.rma_cfg.rma_batch_size,
+                                        epochs=self.cfg.rma_cfg.rma_train_epochs,
+                                        learning_rate=self.cfg.rma_cfg.rma_lr,
                                         device=self.device)
         # Save the network
         self._rma_network.save_network(_supervised_network_path(self, "rma.pth"), self.device)
@@ -170,7 +170,7 @@ def _get_privileged_observation_asymmetric(self):
     height_data_scanner = torch.nan_to_num(height_data_scanner, nan=0.0, posinf=1.0, neginf=-1.0)
     height_data_scanner = torch.clip(height_data_scanner, min=-5, max=5) # Handle inf values
     mean_height_ray = torch.mean(height_data_scanner, dim=1)
-    desired_base_height = self.cfg.desired_base_height + self._base_pose_commands[:, 0]
+    desired_base_height = self.cfg.rewards_cfg.desired_base_height + self._base_pose_commands[:, 0]
     height_error = torch.abs(desired_base_height + mean_height_ray - self._robot.data.root_state_w[:, 2])
 
     # terrain orientation
@@ -203,7 +203,7 @@ def _get_privileged_observation_asymmetric(self):
     # Foot height tracking error (per foot, relative to local terrain height)
     feet_terrain_height = custom_rewards._get_feet_terrain_heights(self)
     foot_error = torch.abs(
-        self.cfg.desired_feet_height + feet_terrain_height - self._robot.data.body_pos_w[:, self._feet_ids_robot, 2]
+        self.cfg.rewards_cfg.desired_feet_height + feet_terrain_height - self._robot.data.body_pos_w[:, self._feet_ids_robot, 2]
     )
 
     # Pose height scanner data
@@ -233,7 +233,7 @@ def _get_privileged_observation_asymmetric(self):
     # Horizontal distance of each foot from the closest terrain edge, from the fine edge height grid used by
     # feet_edge_stance (the policy only sees the coarser perceptive height map). Clipped to
     # privileged_feet_edge_distance_max, which is also the value of the feet outside the grid or without an edge nearby
-    if getattr(self.cfg, "use_privileged_feet_edge_distance", False) and custom_rewards._has_edge_map(self):
+    if custom_rewards._has_edge_map(self):
         max_distance = getattr(self.cfg, "privileged_feet_edge_distance_max", 0.3)
         feet_xy, feet_inside_scan = custom_rewards._get_feet_xy_edge_scanner(self)
         feet_edge_distance = custom_rewards._get_edge_distance(self, feet_xy)

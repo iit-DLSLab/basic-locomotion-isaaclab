@@ -51,6 +51,7 @@ from .pegasus_env_cfg import PegasusFlatEnvCfg, PegasusRoughVisionEnvCfg, Pegasu
 from basic_locomotion_isaaclab.tasks.locomotion.unitree_l2_lidar import UnitreeL2Lidar
 from basic_locomotion_isaaclab.tasks import custom_observations, custom_rewards, custom_events, custom_visualizations
 from basic_locomotion_isaaclab.tasks.supervised_learning_networks import FrozenRandomMlpEncoder, create_supervised_network
+from basic_locomotion_isaaclab.tasks.fmp_prior import FEATURE_GROUPS as FMP_FEATURE_GROUPS, FMPStyleReward
 
 class LocomotionEnv(DirectRLEnv):
 
@@ -80,11 +81,11 @@ class LocomotionEnv(DirectRLEnv):
 
         # X/Y linear velocity and yaw angular velocity commands
         self._commands = torch.zeros(self.num_envs, 3, device=self.device)
-        # Base pose commands (height offset from cfg.desired_base_height, roll, pitch). Always allocated, so the rewards
-        # can use them unconditionally: with cfg.use_base_pose_commands False they stay at zero.
+        # Base pose commands (height offset from cfg.rewards_cfg.desired_base_height, roll, pitch). Always allocated, so the rewards
+        # can use them unconditionally: with cfg.commands_cfg.use_base_pose_commands False they stay at zero.
         # _base_pose_commands_sampled holds the last sampled pose, _base_pose_commands is the active one
         # (the sampled pose while standing, zero while walking). See custom_events._get_new_random_base_pose_commands
-        self._use_base_pose_commands = getattr(self.cfg, "use_base_pose_commands", False)
+        self._use_base_pose_commands = getattr(self.cfg.commands_cfg, "use_base_pose_commands", False)
         self._base_pose_commands_sampled = torch.zeros(self.num_envs, 3, device=self.device)
         self._base_pose_commands = torch.zeros(self.num_envs, 3, device=self.device)
 
@@ -97,55 +98,55 @@ class LocomotionEnv(DirectRLEnv):
         self._swing_obstacle_top_periodic = torch.full((self.num_envs, 4), -torch.inf, device=self.device)
         
         # Desired Hip Offset
-        self._desired_hip_offset_y = torch.tensor([-self.cfg.desired_hip_offset_y, self.cfg.desired_hip_offset_y, -self.cfg.desired_hip_offset_y, self.cfg.desired_hip_offset_y], device=self.device)
-        self._desired_hip_offset_x = torch.tensor([-self.cfg.desired_hip_offset_x, -self.cfg.desired_hip_offset_x, self.cfg.desired_hip_offset_x, self.cfg.desired_hip_offset_x], device=self.device)
+        self._desired_hip_offset_y = torch.tensor([-self.cfg.rewards_cfg.desired_hip_offset_y, self.cfg.rewards_cfg.desired_hip_offset_y, -self.cfg.rewards_cfg.desired_hip_offset_y, self.cfg.rewards_cfg.desired_hip_offset_y], device=self.device)
+        self._desired_hip_offset_x = torch.tensor([-self.cfg.rewards_cfg.desired_hip_offset_x, -self.cfg.rewards_cfg.desired_hip_offset_x, self.cfg.rewards_cfg.desired_hip_offset_x, self.cfg.rewards_cfg.desired_hip_offset_x], device=self.device)
         
         # Periodic gait
         # Step frequency ramps linearly with the commanded xy linear velocity norm, from
-        # cfg.desired_step_freq (at/below cfg.step_freq_vel_norm_low) up to
-        # cfg.desired_step_freq_max (at/above cfg.step_freq_vel_norm_high). See _update_step_freq().
-        self._step_freq = torch.full((self.num_envs, 1), self.cfg.desired_step_freq, device=self.device)
-        self._duty_factor = torch.tensor(self.cfg.desired_duty_factor, device=self.device)
-        self._phase_offset = torch.tensor(self.cfg.desired_phase_offset, device=self.device).repeat(self.num_envs,1)
+        # cfg.rewards_cfg.desired_step_freq (at/below cfg.rewards_cfg.step_freq_vel_norm_low) up to
+        # cfg.rewards_cfg.desired_step_freq_max (at/above cfg.rewards_cfg.step_freq_vel_norm_high). See _update_step_freq().
+        self._step_freq = torch.full((self.num_envs, 1), self.cfg.rewards_cfg.desired_step_freq, device=self.device)
+        self._duty_factor = torch.tensor(self.cfg.rewards_cfg.desired_duty_factor, device=self.device)
+        self._phase_offset = torch.tensor(self.cfg.rewards_cfg.desired_phase_offset, device=self.device).repeat(self.num_envs,1)
         self._phase_signal = self._phase_offset.clone()# + self.step_dt * self._step_freq * torch.rand(self.num_envs, 1, device=self.device)*10.
         self._phase_signal = self._phase_signal % 1.0
 
 
         # Observation history
-        self._observation_history = torch.zeros(self.num_envs, cfg.history_length, cfg.single_observation_space, device=self.device)
+        self._observation_history = torch.zeros(self.num_envs, cfg.observations_cfg.history_length, cfg.observations_cfg.single_observation_space, device=self.device)
 
         # RMA
         if(cfg.use_rma == True):
             self._rma_network = create_supervised_network(
-                cfg.rma_observation_space,
-                cfg.rma_output_space,
-                network_type=getattr(cfg, "rma_network_type", "mlp"),
-                sequence_length=cfg.rma_history_length,
+                cfg.rma_cfg.rma_observation_space,
+                cfg.rma_cfg.rma_output_space,
+                network_type=getattr(cfg.rma_cfg, "rma_network_type", "mlp"),
+                sequence_length=cfg.rma_cfg.rma_history_length,
             )
             self._rma_network.to(self.device)
             
-            if self.cfg.rma_use_latent_space:
+            if self.cfg.rma_cfg.rma_use_latent_space:
                 self._rma_latent_encoder = FrozenRandomMlpEncoder(
-                    cfg.rma_privileged_observation_space,
-                    cfg.rma_output_space,
-                    hidden_features=getattr(cfg, "rma_latent_encoder_hidden_features", 128),
-                    seed=getattr(cfg, "rma_latent_encoder_seed", 0),
+                    cfg.rma_cfg.rma_privileged_observation_space,
+                    cfg.rma_cfg.rma_output_space,
+                    hidden_features=getattr(cfg.rma_cfg, "rma_latent_encoder_hidden_features", 128),
+                    seed=getattr(cfg.rma_cfg, "rma_latent_encoder_seed", 0),
                 )
                 self._rma_latent_encoder.to(self.device)
-            self._observation_history_rma = torch.zeros(self.num_envs, cfg.rma_history_length, cfg.single_rma_observation_space, device=self.device)
+            self._observation_history_rma = torch.zeros(self.num_envs, cfg.rma_cfg.rma_history_length, cfg.rma_cfg.single_rma_observation_space, device=self.device)
 
         # Learned State Estimator
         if(cfg.base_state_source == "concurrent_se"):
             self._concurrent_state_est_network = create_supervised_network(
-                cfg.concurrent_state_est_observation_space,
-                cfg.concurrent_state_est_output_space,
-                network_type=getattr(cfg, "concurrent_state_est_network_type", "mlp"),
-                sequence_length=cfg.concurrent_state_est_history_length,
+                cfg.concurrent_state_est_cfg.concurrent_state_est_observation_space,
+                cfg.concurrent_state_est_cfg.concurrent_state_est_output_space,
+                network_type=getattr(cfg.concurrent_state_est_cfg, "concurrent_state_est_network_type", "mlp"),
+                sequence_length=cfg.concurrent_state_est_cfg.concurrent_state_est_history_length,
             )
             self._concurrent_state_est_network.to(self.device)
-            self._observation_history_concurrent_state_est = torch.zeros(self.num_envs, cfg.concurrent_state_est_history_length, cfg.single_concurrent_state_est_observation_space, device=self.device)
+            self._observation_history_concurrent_state_est = torch.zeros(self.num_envs, cfg.concurrent_state_est_cfg.concurrent_state_est_history_length, cfg.concurrent_state_est_cfg.single_concurrent_state_est_observation_space, device=self.device)
 
-        # Observation noise with a separate std for each term, see cfg.observation_noise_std.
+        # Observation noise with a separate std for each term, see cfg.observations_cfg.observation_noise_std.
         # The terms must follow the same order used to build the observations
         if self.cfg.observation_noise_model:
             num_joints = cfg.action_space
@@ -163,9 +164,9 @@ class LocomotionEnv(DirectRLEnv):
             ]
             # The base pose commands follow the velocity commands (policy, RMA and concurrent SE)
             proprio_terms.insert(4, ("base_pose_commands", 3 if self._use_base_pose_commands else 0))
-            policy_terms = (proprio_terms + [("clock", 8 if cfg.use_clock_signal else 0)]) * cfg.history_length
+            policy_terms = (proprio_terms + [("clock", 8 if cfg.observations_cfg.use_clock_signal else 0)]) * cfg.observations_cfg.history_length
             # the height map takes whatever is left of the observation space
-            rma_size = cfg.rma_output_space if cfg.use_rma else 0
+            rma_size = cfg.rma_cfg.rma_output_space if cfg.use_rma else 0
             height_map_size = cfg.observation_space - sum(size for _, size in policy_terms) - rma_size
             policy_terms += [("height_map", height_map_size), ("rma", rma_size)]
 
@@ -177,14 +178,14 @@ class LocomotionEnv(DirectRLEnv):
             if cfg.use_rma:
                 # the RMA does not use the IMU linear acceleration
                 self._observation_noise_model_rma = self._make_observation_noise_model(
-                    #imu_proprio_terms * cfg.rma_history_length
-                    proprio_terms[1:] * cfg.rma_history_length
+                    #imu_proprio_terms * cfg.rma_cfg.rma_history_length
+                    proprio_terms[1:] * cfg.rma_cfg.rma_history_length
                 )
             if cfg.base_state_source == "concurrent_se":
                 # the concurrent SE does not use the IMU linear acceleration
                 self._observation_noise_model_concurrent_state_est = self._make_observation_noise_model(
-                    #imu_proprio_terms * cfg.concurrent_state_est_history_length
-                    proprio_terms[1:] * cfg.concurrent_state_est_history_length
+                    #imu_proprio_terms * cfg.concurrent_state_est_cfg.concurrent_state_est_history_length
+                    proprio_terms[1:] * cfg.concurrent_state_est_cfg.concurrent_state_est_history_length
                 )
 
         # Logging
@@ -227,6 +228,9 @@ class LocomotionEnv(DirectRLEnv):
 
                 "periodic_contact_suggestion",
                 "stance_contact_suggestion",
+                "feet_min_stance_contacts",
+
+                "fmp_style",
             ]
         }
         # Per-environment velocity-tracking error used by the terrain curriculum.
@@ -250,6 +254,29 @@ class LocomotionEnv(DirectRLEnv):
         # Ensure the order is consistent with the one expected in the cfg
         self._ids_joints_order = self._robot.find_joints(name_keys=self.cfg.desired_joints_order, preserve_order=True)[0]
 
+        # Flow-Matching Motion Prior style reward (scripts/fmp/README_fmp.md), loaded only if its scale is not zero
+        self._fmp_style = None
+        if getattr(self.cfg.rewards_cfg, "fmp_style_reward_scale", 0.0) != 0.0:
+            self._fmp_style = FMPStyleReward(
+                self.cfg.rewards_cfg.fmp_prior_path,
+                self.num_envs,
+                self.device,
+                tau_s=self.cfg.rewards_cfg.fmp_tau_s,
+                num_steps=self.cfg.rewards_cfg.fmp_num_steps,
+                kappa=self.cfg.rewards_cfg.fmp_kappa,
+                group_weights=getattr(self.cfg.rewards_cfg, "fmp_group_weights", None),
+                error_norm_warmup_steps=self.cfg.rewards_cfg.fmp_error_norm_warmup_steps,
+                error_norm=getattr(self.cfg.rewards_cfg, "fmp_error_norm", None),
+            )
+            prior = self._fmp_style.prior
+            if abs(prior.dt - self.step_dt) > 1e-6:
+                raise ValueError(
+                    f"The FMP prior is trained at dt = {prior.dt} s, the policy runs at step_dt = {self.step_dt} s"
+                )
+            # The features use the joint order of the dataset the prior is trained on
+            self._fmp_joint_ids = self._robot.find_joints(prior.joint_names, preserve_order=True)[0]
+            print(f"[INFO] FMP style reward with the prior {self.cfg.rewards_cfg.fmp_prior_path}")
+
         # Nominal (pre-randomization) explicit-actuator PD gains. Captured here, before any
         # "reset" mode event has run, since asset.data.default_joint_stiffness/damping is a
         # deprecated live snapshot that reads 0 for explicit actuators like PaceDCMotor
@@ -267,9 +294,9 @@ class LocomotionEnv(DirectRLEnv):
         self._nominal_viscous_friction = self._robot.data.joint_viscous_friction_coeff.torch.clone()
 
         if (
-            getattr(self.cfg, "visualize_feet_edge_stance_zone", False)
-            or getattr(self.cfg, "visualize_feet_edge_swing_zone", False)
-            or getattr(self.cfg, "visualize_height_map_with_noise", False)
+            getattr(self.cfg.rewards_cfg, "visualize_feet_edge_stance_zone", False)
+            or getattr(self.cfg.rewards_cfg, "visualize_feet_edge_swing_zone", False)
+            or getattr(self.cfg, "visualize_perceptive_height_with_noise", False)
         ):
             self.set_debug_vis(True)
 
@@ -358,15 +385,15 @@ class LocomotionEnv(DirectRLEnv):
         default_joint_pos_ordered = self._robot.data.default_joint_pos[:, self._ids_joints_order]
         
         # Clip the action
-        self._actions = torch.clamp(self._actions, -self.cfg.desired_clip_actions, self.cfg.desired_clip_actions)
+        self._actions = torch.clamp(self._actions, -self.cfg.actions_cfg.desired_clip_actions, self.cfg.actions_cfg.desired_clip_actions)
 
         # Filter the action with an exponential moving average (low-pass on the filter output, not on the raw actions)
-        if(self.cfg.use_filter_actions):
-            alpha = self.cfg.action_filter_alpha
+        if(self.cfg.actions_cfg.use_filter_actions):
+            alpha = self.cfg.actions_cfg.action_filter_alpha
             self._filtered_actions = alpha * self._actions + (1 - alpha) * self._filtered_actions
-            self._processed_actions = self.cfg.action_scale * self._filtered_actions + default_joint_pos_ordered
+            self._processed_actions = self.cfg.actions_cfg.action_scale * self._filtered_actions + default_joint_pos_ordered
         else:
-            self._processed_actions = self.cfg.action_scale * self._actions + default_joint_pos_ordered
+            self._processed_actions = self.cfg.actions_cfg.action_scale * self._actions + default_joint_pos_ordered
 
 
     def _apply_action(self):
@@ -375,8 +402,8 @@ class LocomotionEnv(DirectRLEnv):
 
     def _make_observation_noise_model(self, terms: list[tuple[str, int]]) -> NoiseModel:
         # Expand the (noise std, bias std) of each term to one value per observation dimension
-        noise_std = [self.cfg.observation_noise_std[name][0] for name, size in terms for _ in range(size)]
-        bias_std = [self.cfg.observation_noise_std[name][1] for name, size in terms for _ in range(size)]
+        noise_std = [self.cfg.observations_cfg.observation_noise_std[name][0] for name, size in terms for _ in range(size)]
+        bias_std = [self.cfg.observations_cfg.observation_noise_std[name][1] for name, size in terms for _ in range(size)]
 
         noise_model_cfg = copy.deepcopy(self.cfg.observation_noise_model)
         noise_model_cfg.noise_cfg.std = torch.tensor(noise_std, device=self.device)
@@ -395,16 +422,16 @@ class LocomotionEnv(DirectRLEnv):
 
         # Observation --------------------------------------------------------------------------------------
         clock_data = None
-        if(self.cfg.use_clock_signal):
+        if(self.cfg.observations_cfg.use_clock_signal):
             # Ramp the step frequency linearly with the commanded xy linear velocity norm:
-            # cfg.desired_step_freq below cfg.step_freq_vel_norm_low, cfg.desired_step_freq_max
-            # above cfg.step_freq_vel_norm_high, linear in between.
+            # cfg.rewards_cfg.desired_step_freq below cfg.rewards_cfg.step_freq_vel_norm_low, cfg.rewards_cfg.desired_step_freq_max
+            # above cfg.rewards_cfg.step_freq_vel_norm_high, linear in between.
             cmd_lin_vel_xy_norm = torch.norm(self._commands[:, :2], dim=1, keepdim=True)
-            ramp = (cmd_lin_vel_xy_norm - self.cfg.step_freq_vel_norm_low) / (
-                self.cfg.step_freq_vel_norm_high - self.cfg.step_freq_vel_norm_low
+            ramp = (cmd_lin_vel_xy_norm - self.cfg.rewards_cfg.step_freq_vel_norm_low) / (
+                self.cfg.rewards_cfg.step_freq_vel_norm_high - self.cfg.rewards_cfg.step_freq_vel_norm_low
             )
             ramp = torch.clamp(ramp, 0.0, 1.0)
-            self._step_freq = self.cfg.desired_step_freq + ramp * (self.cfg.desired_step_freq_max - self.cfg.desired_step_freq)
+            self._step_freq = self.cfg.rewards_cfg.desired_step_freq + ramp * (self.cfg.rewards_cfg.desired_step_freq_max - self.cfg.rewards_cfg.desired_step_freq)
             
             # Increment the phase signal by the step frequency and wrap to [0, 1)
             self._phase_signal += self.step_dt * self._step_freq
@@ -458,7 +485,7 @@ class LocomotionEnv(DirectRLEnv):
             ],
             dim=-1,
         )
-        if(self.cfg.use_observation_history):
+        if(self.cfg.observations_cfg.use_observation_history):
             #the bottom element is the newest observation!!
             self._observation_history = torch.cat((self._observation_history[:,1:,:], obs.unsqueeze(1)), dim=1)
             obs = torch.flatten(self._observation_history, start_dim=1)
@@ -480,7 +507,7 @@ class LocomotionEnv(DirectRLEnv):
             # The policy also gets the global height map offset, the critic sees the clean height map
             obs_policy = obs
             if self.cfg.observation_noise_model:
-                global_noise_std = self.cfg.observation_noise_std["height_map_global"][0]
+                global_noise_std = self.cfg.observations_cfg.observation_noise_std["height_map_global"][0]
                 height_map_offset = self._height_map_global_bias + global_noise_std * torch.randn_like(self._height_map_global_bias)
                 obs_policy = torch.cat((obs[:, :-height_data.shape[1]], height_data + height_map_offset), dim=-1)
         else:
@@ -488,7 +515,7 @@ class LocomotionEnv(DirectRLEnv):
 
 
         # Critic OBS could be different if needed
-        if(self.cfg.use_asymmetric_ppo):
+        if(self.cfg.observations_cfg.use_asymmetric_ppo):
             obs_critic = custom_observations._get_privileged_observation_asymmetric(self)
             observations["critic"] = torch.cat((obs, obs_critic), dim=-1)
         else:
@@ -558,6 +585,7 @@ class LocomotionEnv(DirectRLEnv):
         feet_edge_swing = custom_rewards.feet_edge_swing(self)
         periodic_contact_suggestion = custom_rewards.periodic_contact_suggestion(self)
         stance_contact_suggestion = custom_rewards.stance_contact_suggestion(self)
+        feet_min_stance_contacts = custom_rewards.feet_min_stance_contacts(self)
         feet_height_clearance_mujoco_aperiodic = custom_rewards.feet_height_clearance_mujoco_aperiodic(self)
         feet_height_clearance_mujoco_periodic = custom_rewards.feet_height_clearance_mujoco_periodic(self)
         feet_swing_trajectory_periodic = custom_rewards.feet_swing_trajectory_periodic(self)
@@ -567,45 +595,49 @@ class LocomotionEnv(DirectRLEnv):
         feet_to_hip_distance_l2 = custom_rewards.feet_to_hip_distance_l2(self)
         feet_vertical_surface_contacts = custom_rewards.feet_vertical_surface_contacts(self)
 
+        fmp_style = custom_rewards.fmp_style(self)
+
         rewards = {
-            "track_height_exp": track_height_exp * self.cfg.height_reward_scale * self.step_dt,
-            "track_lin_vel_xy_exp": track_lin_vel_xy_exp * self.cfg.lin_vel_reward_scale * self.step_dt,
-            "track_lin_vel_z_l2": track_lin_vel_z_l2 * self.cfg.z_vel_reward_scale * self.step_dt,
-            "track_orientation_l2": track_orientation_l2 * self.cfg.orientation_reward_scale * self.step_dt,
-            "track_ang_vel_xy_l2": track_ang_vel_xy_l2 * self.cfg.ang_vel_reward_scale * self.step_dt,
-            "track_ang_vel_z_exp": track_ang_vel_z_exp * self.cfg.yaw_rate_reward_scale * self.step_dt,
+            "track_height_exp": track_height_exp * self.cfg.rewards_cfg.height_reward_scale * self.step_dt,
+            "track_lin_vel_xy_exp": track_lin_vel_xy_exp * self.cfg.rewards_cfg.lin_vel_reward_scale * self.step_dt,
+            "track_lin_vel_z_l2": track_lin_vel_z_l2 * self.cfg.rewards_cfg.z_vel_reward_scale * self.step_dt,
+            "track_orientation_l2": track_orientation_l2 * self.cfg.rewards_cfg.orientation_reward_scale * self.step_dt,
+            "track_ang_vel_xy_l2": track_ang_vel_xy_l2 * self.cfg.rewards_cfg.ang_vel_reward_scale * self.step_dt,
+            "track_ang_vel_z_exp": track_ang_vel_z_exp * self.cfg.rewards_cfg.yaw_rate_reward_scale * self.step_dt,
 
-            "undesired_contacts": undesired_contacts * self.cfg.undersired_contact_reward_scale * self.step_dt,
-            "action_rate_l2": action_rate_l2 * self.cfg.action_rate_reward_scale * self.step_dt,
-            "action_smoothness_l2": action_smoothness_l2 * self.cfg.action_smoothness_reward_scale * self.step_dt,
+            "undesired_contacts": undesired_contacts * self.cfg.rewards_cfg.undersired_contact_reward_scale * self.step_dt,
+            "action_rate_l2": action_rate_l2 * self.cfg.rewards_cfg.action_rate_reward_scale * self.step_dt,
+            "action_smoothness_l2": action_smoothness_l2 * self.cfg.rewards_cfg.action_smoothness_reward_scale * self.step_dt,
 
-            "joints_hip_pos_l2": joints_hip_pos_l2 * self.cfg.joints_hip_position_reward_scale * self.step_dt,
-            "joints_thigh_pos_l2": joints_thigh_pos_l2 * self.cfg.joints_thigh_position_reward_scale * self.step_dt,
-            "joints_calf_pos_l2": joints_calf_pos_l2 * self.cfg.joints_calf_position_reward_scale * self.step_dt,
-            "joints_acc_l2": joints_acc_l2 * self.cfg.joints_accel_reward_scale * self.step_dt,
-            "joints_torques_l2": joints_torques_l2 * self.cfg.joints_torque_reward_scale * self.step_dt,
-            "joints_energy_l1": joints_energy_l1 * self.cfg.joints_energy_reward_scale * self.step_dt,
+            "joints_hip_pos_l2": joints_hip_pos_l2 * self.cfg.rewards_cfg.joints_hip_position_reward_scale * self.step_dt,
+            "joints_thigh_pos_l2": joints_thigh_pos_l2 * self.cfg.rewards_cfg.joints_thigh_position_reward_scale * self.step_dt,
+            "joints_calf_pos_l2": joints_calf_pos_l2 * self.cfg.rewards_cfg.joints_calf_position_reward_scale * self.step_dt,
+            "joints_acc_l2": joints_acc_l2 * self.cfg.rewards_cfg.joints_accel_reward_scale * self.step_dt,
+            "joints_torques_l2": joints_torques_l2 * self.cfg.rewards_cfg.joints_torque_reward_scale * self.step_dt,
+            "joints_energy_l1": joints_energy_l1 * self.cfg.rewards_cfg.joints_energy_reward_scale * self.step_dt,
 
-            "feet_air_time": feet_air_time * self.cfg.feet_air_time_reward_scale * self.step_dt,
-            "feet_air_time_variance": feet_air_time_variance * self.cfg.feet_air_time_variance_reward_scale * self.step_dt,
+            "feet_air_time": feet_air_time * self.cfg.rewards_cfg.feet_air_time_reward_scale * self.step_dt,
+            "feet_air_time_variance": feet_air_time_variance * self.cfg.rewards_cfg.feet_air_time_variance_reward_scale * self.step_dt,
             
-            "feet_height_clearance_aperiodic": feet_height_clearance_aperiodic * self.cfg.feet_height_clearance_aperiodic_reward_scale * self.step_dt,
-            "feet_height_clearance_periodic": feet_height_clearance_periodic * self.cfg.feet_height_clearance_periodic_reward_scale * self.step_dt,
-            "feet_height_clearance_mujoco_aperiodic": feet_height_clearance_mujoco_aperiodic * self.cfg.feet_height_clearance_mujoco_aperiodic_reward_scale * self.step_dt,
-            "feet_height_clearance_mujoco_periodic": feet_height_clearance_mujoco_periodic * self.cfg.feet_height_clearance_mujoco_periodic_reward_scale * self.step_dt,
-            "feet_swing_trajectory_periodic": feet_swing_trajectory_periodic * self.cfg.feet_swing_trajectory_periodic_reward_scale * self.step_dt,
-            "feet_swing_trajectory_aperiodic": feet_swing_trajectory_aperiodic * self.cfg.feet_swing_trajectory_aperiodic_reward_scale * self.step_dt,
+            "feet_height_clearance_aperiodic": feet_height_clearance_aperiodic * self.cfg.rewards_cfg.feet_height_clearance_aperiodic_reward_scale * self.step_dt,
+            "feet_height_clearance_periodic": feet_height_clearance_periodic * self.cfg.rewards_cfg.feet_height_clearance_periodic_reward_scale * self.step_dt,
+            "feet_height_clearance_mujoco_aperiodic": feet_height_clearance_mujoco_aperiodic * self.cfg.rewards_cfg.feet_height_clearance_mujoco_aperiodic_reward_scale * self.step_dt,
+            "feet_height_clearance_mujoco_periodic": feet_height_clearance_mujoco_periodic * self.cfg.rewards_cfg.feet_height_clearance_mujoco_periodic_reward_scale * self.step_dt,
+            "feet_swing_trajectory_periodic": feet_swing_trajectory_periodic * self.cfg.rewards_cfg.feet_swing_trajectory_periodic_reward_scale * self.step_dt,
+            "feet_swing_trajectory_aperiodic": feet_swing_trajectory_aperiodic * self.cfg.rewards_cfg.feet_swing_trajectory_aperiodic_reward_scale * self.step_dt,
             
-            "feet_slide": feet_slide * self.cfg.feet_slide_reward_scale * self.step_dt,
-            "feet_landing_vel_l2": feet_landing_vel_l2 * self.cfg.feet_landing_vel_reward_scale * self.step_dt,
-            "feet_to_hip_distance_l2": feet_to_hip_distance_l2 * self.cfg.feet_to_hip_distance_reward_scale * self.step_dt,
-            "feet_edge_stance": feet_edge_stance * self.cfg.feet_edge_stance_reward_scale * self.step_dt,
-            "feet_edge_swing": feet_edge_swing * getattr(self.cfg, "feet_edge_swing_reward_scale", 0.0) * self.step_dt,
-            "feet_vertical_surface_contacts": feet_vertical_surface_contacts * self.cfg.feet_vertical_surface_contacts_reward_scale * self.step_dt,
+            "feet_slide": feet_slide * self.cfg.rewards_cfg.feet_slide_reward_scale * self.step_dt,
+            "feet_landing_vel_l2": feet_landing_vel_l2 * self.cfg.rewards_cfg.feet_landing_vel_reward_scale * self.step_dt,
+            "feet_to_hip_distance_l2": feet_to_hip_distance_l2 * self.cfg.rewards_cfg.feet_to_hip_distance_reward_scale * self.step_dt,
+            "feet_edge_stance": feet_edge_stance * self.cfg.rewards_cfg.feet_edge_stance_reward_scale * self.step_dt,
+            "feet_edge_swing": feet_edge_swing * getattr(self.cfg.rewards_cfg, "feet_edge_swing_reward_scale", 0.0) * self.step_dt,
+            "feet_vertical_surface_contacts": feet_vertical_surface_contacts * self.cfg.rewards_cfg.feet_vertical_surface_contacts_reward_scale * self.step_dt,
 
-            "periodic_contact_suggestion": periodic_contact_suggestion * self.cfg.periodic_contact_suggestion_reward_scale * self.step_dt,
-            "stance_contact_suggestion": stance_contact_suggestion * self.cfg.stance_contact_suggestion_reward_scale * self.step_dt,
-            
+            "periodic_contact_suggestion": periodic_contact_suggestion * self.cfg.rewards_cfg.periodic_contact_suggestion_reward_scale * self.step_dt,
+            "stance_contact_suggestion": stance_contact_suggestion * self.cfg.rewards_cfg.stance_contact_suggestion_reward_scale * self.step_dt,
+            "feet_min_stance_contacts": feet_min_stance_contacts * getattr(self.cfg.rewards_cfg, "feet_min_stance_contacts_reward_scale", 0.0) * self.step_dt,
+
+            "fmp_style": fmp_style * getattr(self.cfg.rewards_cfg, "fmp_style_reward_scale", 0.0) * self.step_dt,
         }
         reward = torch.sum(torch.stack(list(rewards.values())), dim=0)
 
@@ -711,9 +743,13 @@ class LocomotionEnv(DirectRLEnv):
         # Reset observation history
         self._observation_history[env_ids] *= 0.0
 
+        # New episode for the FMP style reward: history refilled at the next step, new noise
+        if self._fmp_style is not None:
+            self._fmp_style.reset(env_ids)
+
         # Resample the global height map bias
         if self.cfg.observation_noise_model:
-            global_bias_std = self.cfg.observation_noise_std["height_map_global"][1]
+            global_bias_std = self.cfg.observations_cfg.observation_noise_std["height_map_global"][1]
             self._height_map_global_bias[env_ids] = global_bias_std * torch.randn(len(env_ids), 1, device=self.device)
 
         # Reset obs and noise concurrent
@@ -753,6 +789,12 @@ class LocomotionEnv(DirectRLEnv):
         )
         extras["Episode_Termination/base_contact"] = torch.count_nonzero(self.reset_terminated[env_ids]).item()
         extras["Episode_Termination/time_out"] = torch.count_nonzero(self.reset_time_outs[env_ids]).item()
+        if self._fmp_style is not None:
+            # Projection error of each feature group (last step, mean over the envs) and its frozen normalization
+            group_errors = self._fmp_style.last_group_errors.mean(dim=0)
+            for name, error in zip(FMP_FEATURE_GROUPS, group_errors):
+                extras[f"FMP/error_{name}"] = error.item()
+            extras["FMP/error_norm"] = self._fmp_style.error_norm
         
         if(self._terrain.cfg.terrain_generator is not None and self._terrain.cfg.terrain_generator.curriculum == True):
             extras["Episode_Curriculum/terrain_levels"] = torch.mean(self._terrain.terrain_levels.float())

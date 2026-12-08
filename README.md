@@ -19,6 +19,7 @@ Features:
 - [Morphological Symmetries](https://arxiv.org/pdf/2403.17320) 
 - [Mixture-of-Experts/Multi-Critics](https://arxiv.org/pdf/2606.25965)
 - [Adversarial Motion Priors](https://arxiv.org/pdf/2104.02180) (big thanks to [Giuseppe L'erario](https://github.com/Giulero) and [Giulio Romualdi](https://github.com/giulioromualdi))
+- [Flow-Matching Motion Prior](https://arxiv.org/abs/2611.38630), see [README_fmp](./scripts/fmp/README_fmp.md)
 - Identification of robot parameters for sim2real using [pace](https://github.com/leggedrobotics/pace-sim2real) via our repo [sim2real-robot-identification](https://github.com/iit-DLSLab/sim2real-robot-identification)
 - Depth/Lidat to Heightmap using [sensors2heightmap-isaaclab](https://github.com/iit-DLSLab/sensors2heightmap-isaaclab)
 - Sim-to-Sim in [Mujoco](https://github.com/google-deepmind/mujoco)

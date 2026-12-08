@@ -54,27 +54,27 @@ def build_morphologycal_symmetries_cfg(env_cfg, base_cfg=None):
 
     # One step of the proprioceptive history
     step = ["base_lin_vel", "base_ang_vel", "gravity", "des_base_lin_vel_xy", "des_base_ang_vel_yaw"]
-    if env_cfg.use_base_pose_commands:
+    if env_cfg.commands_cfg.use_base_pose_commands:
         # height offset, roll, pitch: the roll flips sign under the left-right reflection
         step += ["invariant_scalar", "reflection_sign_flipping_scalar", "invariant_scalar"]
     step += ["joints_pos", "joints_vel", "joints_pos"]  # joint positions, joint velocities, last actions
-    if env_cfg.use_clock_signal:
+    if env_cfg.observations_cfg.use_clock_signal:
         step += ["clock_data", "clock_data"]  # sin and cos of the phase of each foot
 
     # Actor: proprioceptive history + perceptive height map (vision)
-    actor = step * env_cfg.history_length
+    actor = step * env_cfg.observations_cfg.history_length
     if getattr(env_cfg, "perceptive_height_scanner", None) is not None:
         actor += [heightmap(env_cfg.perceptive_height_scanner)]
 
     # Critic: the actor observations + the privileged ones (custom_observations._get_privileged_observation_asymmetric)
     critic = list(actor)
-    if env_cfg.use_asymmetric_ppo:
+    if env_cfg.observations_cfg.use_asymmetric_ppo:
         critic += ["clock_data"] * 6  # P and D gains (hip, thigh, calf of each foot)
         critic += ["base_lin_vel"]  # clean base linear velocity
         critic += ["invariant_scalar"] * 2  # height error, terrain pitch
         critic += ["clock_data"] * 4  # contacts, air time, contact time, foot height error
         critic += [heightmap(env_cfg.pose_height_scanner)]
-        if getattr(env_cfg, "use_privileged_feet_edge_distance", False):
+        if getattr(env_cfg, "edge_height_scanner", None) is not None:
             critic += ["clock_data"]  # distance of each foot from the closest edge
 
     cfg = copy.deepcopy(base_cfg) if base_cfg is not None else MorphologycalSymmetriesCfg()
