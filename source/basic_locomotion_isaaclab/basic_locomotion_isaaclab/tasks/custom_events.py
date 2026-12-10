@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import torch
+import isaaclab.utils.math as math_utils
 from typing import TYPE_CHECKING, Literal
 
 from isaaclab.assets import Articulation
@@ -293,6 +294,17 @@ def _sample_random_commands(self, env_ids: torch.Tensor | None = None) -> torch.
     return commands
 
 
+def _sample_heading_modes(self, num_commands: int) -> torch.Tensor:
+    # True: the yaw rate command comes from a desired heading (see _get_new_random_commands), False: random yaw rate
+    return torch.rand(num_commands, device=self.device) < self.cfg.commands_cfg.commands_heading_envs_fraction
+
+
+def _reset_heading_commands(self, env_ids: torch.Tensor, spawn_yaw: torch.Tensor):
+    """At reset the desired heading is the spawn yaw (keep the travel direction, with SGS the sampled one)."""
+    self._heading_mode[env_ids] = _sample_heading_modes(self, env_ids.shape[0])
+    self._heading_target[env_ids] = spawn_yaw
+
+
 def _get_new_random_commands(self, env_ids: torch.Tensor | None = None):
     if env_ids is not None:
         self._commands[env_ids, :3] = _sample_random_commands(self, env_ids)
@@ -316,8 +328,24 @@ def _get_new_random_commands(self, env_ids: torch.Tensor | None = None):
     commands_resample_2[:, :3] = _sample_random_commands(self)[:, :3]
     self._commands[:, :3] = self._commands[:, :3] * ~resample_time_2.unsqueeze(1).expand(-1, 3) + commands_resample_2 * resample_time_2.unsqueeze(1).expand(-1, 3)        
 
+    # Heading mode: in some envs the yaw rate command is a proportional law on a desired heading (as the Isaac Lab
+    # heading command). The heading is in the command, so turning away (e.g. to avoid the stairs) costs yaw tracking
+    # reward for as long as the robot stays turned, not only while it turns, and the reward stays Markovian. Mode and
+    # desired heading are resampled with the commands (the heading at reset is the spawn yaw, see _reset_heading_commands)
+    resample_any = resample_time | resample_time_2
+    if torch.any(resample_any):
+        resample_ids = resample_any.nonzero(as_tuple=False).squeeze(-1)
+        self._heading_mode[resample_ids] = _sample_heading_modes(self, resample_ids.numel())
+        self._heading_target[resample_ids] = torch.empty(resample_ids.numel(), device=self.device).uniform_(-torch.pi, torch.pi)
+    _, _, yaw = math_utils.euler_xyz_from_quat(self._robot.data.root_quat_w.torch)
+    heading_error = math_utils.wrap_to_pi(self._heading_target - yaw)
+    max_ang_vel_z = self.cfg.commands_cfg.commands_ang_vel_z_max
+    heading_yaw_rate = torch.clamp(self.cfg.commands_cfg.commands_heading_stiffness * heading_error, -max_ang_vel_z, max_ang_vel_z)
+    # not during the stop phase, where all the commands stay at zero
+    self._commands[:, 2] = torch.where(self._heading_mode & ~rest_time, heading_yaw_rate, self._commands[:, 2])
+
     # Took some envs, and put to zero the vel
-    num_fixed_envs = 500
+    num_fixed_envs = self.cfg.commands_cfg.num_standing_envs
     if self.num_envs > num_fixed_envs:
         fixed_env_ids = torch.arange(num_fixed_envs, device=self.device)
         self._commands[fixed_env_ids, :3] *= 0.0

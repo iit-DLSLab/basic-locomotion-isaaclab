@@ -163,6 +163,15 @@ class CommandsCfg:
     commands_lin_vel_y_max = 0.3 # [m/s]
     commands_ang_vel_z_max = 0.5 # [rad/s]
 
+    # The first num_standing_envs envs always get a zero velocity command (they are not recorded by SGS)
+    num_standing_envs = 500
+
+    # Heading mode: this fraction of the envs gets the yaw rate command from a desired heading,
+    # wz = clip(stiffness * wrap(heading_des - yaw), +/- commands_ang_vel_z_max), so that turning away from the
+    # commanded direction costs yaw tracking reward for as long as the robot stays turned
+    commands_heading_envs_fraction = 0.5
+    commands_heading_stiffness = 0.5 # [1/s]
+
     # Base pose commands: desired base height offset (from desired_base_height), roll and pitch.
     # They are non-zero only while standing (zero velocity command), while walking they are always zero
     use_base_pose_commands = False
@@ -310,6 +319,36 @@ class RMACfg:
 
 
 @configclass
+class CurriculumCfg:
+    """Terrain curriculum of the rough envs (no effect on flat ground).
+    - "none": tiles of random type and difficulty, each env stays on the tile assigned at the start
+    - "velocity": tiles laid out by difficulty (rows) and type (cols), each env moves one level up or down at reset
+      depending on the linear velocity L1 error of its episode, relative to the command
+    - "sgs": same layout, the tile and the travel direction of each episode are drawn by Success-Guided Sampling"""
+
+    terrain_curriculum = "none" # "none" | "velocity" | "sgs"
+
+    # velocity: move up below this error, down above this one [%]
+    velocity_move_up_error_percent = 20.0
+    velocity_move_down_error_percent = 50.0
+
+    # sgs (see sgs.py and arXiv:2610.12465), the velocity commands stay random
+    sgs_num_directions = 4 # travel direction bins (spawn yaw), configurations = rows x cols x sgs_num_directions of the terrain
+    # Outcomes kept for each configuration: few, so that the success rate follows the policy (with 10 x 20 tiles and
+    # 4 directions each configuration is visited about every 10 iterations with 4096 envs)
+    sgs_history_length = 16
+    sgs_target_success = 0.66 # success rate with the highest sampling probability (paper 0.66, reference code 0.8)
+    sgs_kappa = 5.0 # concentration of the Beta-shaped score around sgs_target_success
+    sgs_temperature = 2.0 # softmax temperature
+    sgs_eps = 1e-8
+    sgs_neighbor = 0.25 # the success rate of a level is lifted to at least sgs_neighbor x the one of the level below
+    # An episode is a success if the robot does not fall and its linear velocity L1 error, relative to the command,
+    # stays below this value (same metric as Episode_Metric/lin_vel_l1_error_percent)
+    sgs_success_max_lin_vel_error_percent = 35.0
+    sgs_success_max_ang_vel_z_error = 0.25 # [rad/s] episode mean, so turning away is not a success
+
+
+@configclass
 class RewardsCfg:
     """Reward scales and parameters (custom_rewards.py). Some parameters are also used elsewhere, as noted next to them."""
 
@@ -415,8 +454,6 @@ class RewardsCfg:
 class B2FlatEnvCfg(DirectRLEnvCfg):
    # env
     episode_length_s = 20.0
-    terrain_curriculum_move_up_error_percent = 20.0
-    terrain_curriculum_move_down_error_percent = 50.0
     decimation = 4
 
 
@@ -438,6 +475,9 @@ class B2FlatEnvCfg(DirectRLEnvCfg):
     # Rapid Motor Adaptation: estimate of the privileged parameters (gains, friction) from the proprioceptive history
     use_rma = False
     rma_cfg: RMACfg | None = RMACfg() if use_rma else None
+
+    # Terrain curriculum of the rough envs: none, velocity error based or Success-Guided Sampling
+    curriculum_cfg: CurriculumCfg = CurriculumCfg()
 
 
     # Base-centered height scanner for pose-related rewards and privileged observations.
@@ -583,6 +623,8 @@ class B2FlatEnvCfg(DirectRLEnvCfg):
 class B2RoughBlindEnvCfg(B2FlatEnvCfg):
 
     ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
+        # set by the env from curriculum_cfg.terrain_curriculum: with a terrain curriculum ("velocity" or "sgs") the
+        # tiles are laid out by difficulty (rows) and type (cols, by proportion), otherwise randomly
         curriculum=False,
         size=(8.0, 8.0),
         border_width=20.0,
