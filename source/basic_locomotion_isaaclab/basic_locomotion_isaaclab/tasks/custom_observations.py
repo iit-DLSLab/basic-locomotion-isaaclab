@@ -203,7 +203,11 @@ def _get_privileged_observation_asymmetric(self):
     # Foot height tracking error (per foot, relative to local terrain height)
     feet_terrain_height = custom_rewards._get_feet_terrain_heights(self)
     foot_error = torch.abs(
-        self.cfg.rewards_cfg.desired_feet_height + feet_terrain_height - self._robot.data.body_pos_w[:, self._feet_ids_robot, 2]
+        self.cfg.rewards_cfg.desired_feet_height
+        + feet_terrain_height
+        # The foot body is the center of the foot sphere: the target is for the foot bottom, foot_radius below it
+        + self.cfg.rewards_cfg.foot_radius
+        - self._robot.data.body_pos_w[:, self._feet_ids_robot, 2]
     )
 
     # Pose height scanner data

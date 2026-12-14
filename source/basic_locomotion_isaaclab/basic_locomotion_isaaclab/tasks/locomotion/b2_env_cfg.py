@@ -425,13 +425,13 @@ class RewardsCfg:
 
     feet_landing_vel_reward_scale = -0.5
 
-    feet_to_hip_distance_reward_scale = 1.5
+    feet_to_hip_distance_reward_scale = -1.5
     # This is used in loocmotion_env.py for the above reward
     desired_hip_offset_y = 0.12
     desired_hip_offset_x = 0.0
 
-    feet_edge_stance_reward_scale = 0.0
-    feet_edge_swing_reward_scale = -1.0
+    feet_edge_stance_reward_scale = -0.0
+    feet_edge_swing_reward_scale = -0.0
     feet_edge_swing_margin = 0.04 # desired horizontal distance of the swing foot from a riser face [m]
     feet_edge_swing_height_margin = 0.01 # the foot bottom has to be this much below the riser top to be penalized, and this much above its base to count as touching it [m]
     feet_edge_height_threshold = 0.05 # height jump between two neighboring points of the edge height grid that counts as an edge, shared by feet_edge_stance, feet_edge_swing and feet_vertical_surface_contacts [m]
@@ -448,6 +448,14 @@ class RewardsCfg:
     periodic_contact_suggestion_reward_scale = 0.5
 
     stance_contact_suggestion_reward_scale = 1.0
+
+    # Maximum number of feet in the air at the same time: every foot beyond it is penalized. A crawl keeps at least
+    # 3 feet on the ground (1 in the air), a trot at least the stance diagonal (2 in the air), so no flight phase
+    max_feet_in_air = 1 if desired_gait == "crawl" else 2
+    feet_min_stance_contacts_reward_scale = -0.0
+    # [s] air time before a foot counts as lifted: ignores the swing hand-over overlaps of a crawl. None for a trot,
+    # where it would leave a short flight phase free
+    feet_min_stance_contacts_grace = 0.05 if desired_gait == "crawl" else 0.0
 
 
 @configclass
@@ -706,7 +714,7 @@ class B2RoughVisionEnvCfg(B2RoughBlindEnvCfg):
             self.observations_cfg.state_space += height_map_x_points * height_map_y_points # the critic also gets the actor obs
             self.state_space = self.observations_cfg.state_space
 
-        self.rewards_cfg.feet_edge_stance_reward_scale = -1.0
+        self.rewards_cfg.feet_edge_stance_reward_scale = -0.0
 
     # green dots on the terrain hit by the perceptive height scanner, red dots on the height map seen by the policy
     # (with the observation noise)

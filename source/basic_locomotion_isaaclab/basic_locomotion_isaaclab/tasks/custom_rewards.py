@@ -720,12 +720,12 @@ def feet_to_hip_distance_l2(self) -> torch.Tensor:
     feet_to_hip_distance_y = torch.square(feet_to_base_h[:, 1] + desired_hip_offset_y.unsqueeze(0) - hip_to_base_h[:, 1])
     feet_to_hip_distance_per_foot = torch.sqrt(feet_to_hip_distance_x + feet_to_hip_distance_y)
 
-    feet_to_hip_distance = -torch.sum(feet_to_hip_distance_per_foot, dim=1) / 4.0
+    feet_to_hip_distance = torch.sum(feet_to_hip_distance_per_foot, dim=1) / 4.0
     # While walking only the feet in commanded stance count, otherwise the reward fights the stride during swing.
     # While standing all feet count.
     #should_move = torch.norm(self._commands[:, :3], dim=1) > 0.01
     #in_stance = (self._phase_signal < self._duty_factor) | ~should_move.unsqueeze(1)
-    #feet_to_hip_distance = -torch.sum(feet_to_hip_distance_per_foot * in_stance, dim=1) / torch.clamp(
+    #feet_to_hip_distance = torch.sum(feet_to_hip_distance_per_foot * in_stance, dim=1) / torch.clamp(
     #    torch.sum(in_stance, dim=1), min=1
     #)
     #feet_to_hip_distance = feet_to_hip_distance * torch.where(
@@ -813,14 +813,16 @@ def stance_contact_suggestion(self) -> torch.Tensor:
 
 
 def feet_min_stance_contacts(self) -> torch.Tensor:
-    """Number of feet in the air beyond the first: a crawl always keeps at least 3 feet on the ground.
-    A trot step costs 1, a flight phase up to 3. A penalty and not a reward, so standing on 4 feet earns nothing.
+    """Number of feet in the air beyond max_feet_in_air (1 for a crawl, 2 for a trot). With the crawl a trot step
+    costs 1 and a flight phase up to 3, with the trot only a flight phase is penalized (up to 2).
+    A penalty and not a reward, so standing on 4 feet earns nothing.
     A foot counts as in the air only after `feet_min_stance_contacts_grace` seconds, so the short overlaps at the swing
     hand-over of a crawl are not penalized, while a trot swing (~0.2 s) still is."""
     grace = getattr(self.cfg.rewards_cfg, "feet_min_stance_contacts_grace", 0.05)
     air_time = self._contact_sensor.data.current_air_time[:, self._feet_contact_sensor_ids]
     num_feet_in_air = torch.sum(air_time > grace, dim=1)
-    return torch.clamp(num_feet_in_air - 1, min=0).float()
+    max_feet_in_air = getattr(self.cfg.rewards_cfg, "max_feet_in_air", 1)
+    return torch.clamp(num_feet_in_air - max_feet_in_air, min=0).float()
 
 
 def fmp_style(self) -> torch.Tensor:
