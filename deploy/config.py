@@ -54,7 +54,7 @@ elif(robot == "pegasus"):
     Kp_stand_up_and_down = 600.
     Kd_stand_up_and_down = 10.
 
-    policy_folder_path = dir_path + "/../tested_policies/" + robot + "/blind_30cm"
+    policy_folder_path = dir_path + "/../tested_policies/" + robot + "/vision_30cm_moe"
 
 else:
     raise ValueError(f"Robot {robot} not supported")

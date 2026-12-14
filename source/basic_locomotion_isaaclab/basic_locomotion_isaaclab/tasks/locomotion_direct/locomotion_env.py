@@ -10,7 +10,6 @@ import gymnasium as gym
 import math
 import torch
 
-import isaaclab.envs.mdp as mdp
 import isaaclab.sim as sim_utils
 import isaaclab.utils.math as math_utils
 from isaaclab.assets import Articulation, ArticulationCfg, AssetBaseCfg
@@ -48,9 +47,9 @@ from .hyqreal_env_cfg import HyQRealFlatEnvCfg, HyQRealRoughVisionEnvCfg, HyQRea
 from .b2_env_cfg import B2FlatEnvCfg, B2RoughVisionEnvCfg, B2RoughBlindEnvCfg
 from .pegasus_env_cfg import PegasusFlatEnvCfg, PegasusRoughVisionEnvCfg, PegasusRoughBlindEnvCfg
 
-from basic_locomotion_isaaclab.tasks.locomotion.unitree_l2_lidar import UnitreeL2Lidar
-from basic_locomotion_isaaclab.tasks import custom_observations, custom_rewards, custom_events, custom_visualizations
-from basic_locomotion_isaaclab.tasks.sgs import SuccessGuidedSampler
+from basic_locomotion_isaaclab.tasks.locomotion_direct.unitree_l2_lidar import UnitreeL2Lidar
+from basic_locomotion_isaaclab.tasks.locomotion_direct import mdp
+from basic_locomotion_isaaclab.tasks.locomotion_direct.mdp.sgs import SuccessGuidedSampler
 from basic_locomotion_isaaclab.tasks.supervised_learning_networks import FrozenRandomMlpEncoder, create_supervised_network
 from basic_locomotion_isaaclab.tasks.fmp_prior import FEATURE_GROUPS as FMP_FEATURE_GROUPS, FMPStyleReward
 
@@ -85,13 +84,13 @@ class LocomotionEnv(DirectRLEnv):
 
         # X/Y linear velocity and yaw angular velocity commands
         self._commands = torch.zeros(self.num_envs, 3, device=self.device)
-        # Heading mode of the yaw rate command and its desired heading (see custom_events._get_new_random_commands)
+        # Heading mode of the yaw rate command and its desired heading (see mdp.events._get_new_random_commands)
         self._heading_mode = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self._heading_target = torch.zeros(self.num_envs, device=self.device)
 
         # Terrain curriculum (cfg.curriculum_cfg), only with a generated terrain (rough envs): "none", "velocity"
         # (level up/down from the velocity error) or "sgs" (Success-Guided Sampling of the tile and travel direction,
-        # see sgs.py). The last two need the tiles laid out as a curriculum (rows = levels, cols = types)
+        # see mdp/sgs.py). The last two need the tiles laid out as a curriculum (rows = levels, cols = types)
         terrain_generator_cfg = self._terrain.cfg.terrain_generator
         self._terrain_curriculum = self.cfg.curriculum_cfg.terrain_curriculum if terrain_generator_cfg is not None else "none"
         if self._terrain_curriculum not in ("none", "velocity", "sgs"):
@@ -104,7 +103,7 @@ class LocomotionEnv(DirectRLEnv):
         # Base pose commands (height offset from cfg.rewards_cfg.desired_base_height, roll, pitch). Always allocated, so the rewards
         # can use them unconditionally: with cfg.commands_cfg.use_base_pose_commands False they stay at zero.
         # _base_pose_commands_sampled holds the last sampled pose, _base_pose_commands is the active one
-        # (the sampled pose while standing, zero while walking). See custom_events._get_new_random_base_pose_commands
+        # (the sampled pose while standing, zero while walking). See mdp.events._get_new_random_base_pose_commands
         self._use_base_pose_commands = getattr(self.cfg.commands_cfg, "use_base_pose_commands", False)
         self._base_pose_commands_sampled = torch.zeros(self.num_envs, 3, device=self.device)
         self._base_pose_commands = torch.zeros(self.num_envs, 3, device=self.device)
@@ -440,7 +439,7 @@ class LocomotionEnv(DirectRLEnv):
     def _get_observations(self) -> dict:
 
         # Sample new commands if needed
-        custom_events._get_new_random_commands(self)
+        mdp.events._get_new_random_commands(self)
 
 
         # Observation --------------------------------------------------------------------------------------
@@ -474,7 +473,7 @@ class LocomotionEnv(DirectRLEnv):
         # Choosing the main source of observation
         if(self.cfg.base_state_source == "concurrent_se"):
             # If concurrent SE/Learned State Estimator, we predict linear and angular vel from IMU
-            base_linear = custom_observations._get_concurrent_state_estimation(self)
+            base_linear = mdp.observations._get_concurrent_state_estimation(self)
             base_ang_vel = self._imu.data.ang_vel_b
             projected_gravity_b = self._pva.data.projected_gravity_b
         elif(self.cfg.base_state_source == "imu"):
@@ -539,7 +538,7 @@ class LocomotionEnv(DirectRLEnv):
 
         # Critic OBS could be different if needed
         if(self.cfg.observations_cfg.use_asymmetric_ppo):
-            obs_critic = custom_observations._get_privileged_observation_asymmetric(self)
+            obs_critic = mdp.observations._get_privileged_observation_asymmetric(self)
             observations["critic"] = torch.cat((obs, obs_critic), dim=-1)
         else:
             observations["critic"] = obs
@@ -548,7 +547,7 @@ class LocomotionEnv(DirectRLEnv):
         # If RMA, we add some other predicted obs AFTER the critic asymmetric obs to avoid duplication
         if(self.cfg.use_rma):
             # Predict the RMA observation
-            obs_rma = custom_observations._get_rma(self)
+            obs_rma = mdp.observations._get_rma(self)
             obs_policy = torch.cat((obs_policy, obs_rma), dim=-1)
 
 
@@ -581,44 +580,44 @@ class LocomotionEnv(DirectRLEnv):
 
     def _get_rewards(self) -> torch.Tensor:
 
-        track_height_exp = custom_rewards.track_height_exp(self)
-        track_lin_vel_xy_exp = custom_rewards.track_lin_vel_xy_exp(self)
-        track_lin_vel_z_l2 = custom_rewards.track_lin_vel_z_l2(self)
-        track_orientation_l2 = custom_rewards.track_orientation_l2(self)
-        track_ang_vel_xy_l2 = custom_rewards.track_ang_vel_xy_l2(self)
-        track_ang_vel_z_exp = custom_rewards.track_ang_vel_z_exp(self)
+        track_height_exp = mdp.rewards.track_height_exp(self)
+        track_lin_vel_xy_exp = mdp.rewards.track_lin_vel_xy_exp(self)
+        track_lin_vel_z_l2 = mdp.rewards.track_lin_vel_z_l2(self)
+        track_orientation_l2 = mdp.rewards.track_orientation_l2(self)
+        track_ang_vel_xy_l2 = mdp.rewards.track_ang_vel_xy_l2(self)
+        track_ang_vel_z_exp = mdp.rewards.track_ang_vel_z_exp(self)
 
-        undesired_contacts = custom_rewards.undesired_contacts(self)
-        action_rate_l2 = custom_rewards.action_rate_l2(self)
-        action_smoothness_l2 = custom_rewards.action_smoothness_l2(self)
+        undesired_contacts = mdp.rewards.undesired_contacts(self)
+        action_rate_l2 = mdp.rewards.action_rate_l2(self)
+        action_smoothness_l2 = mdp.rewards.action_smoothness_l2(self)
 
-        joints_hip_pos_l2 = custom_rewards.joints_hip_pos_l2(self)
-        joints_thigh_pos_l2 = custom_rewards.joints_thigh_pos_l2(self)
-        joints_calf_pos_l2 = custom_rewards.joints_calf_pos_l2(self)
-        joints_acc_l2 = custom_rewards.joints_acc_l2(self)
-        joints_torques_l2 = custom_rewards.joints_torques_l2(self)
-        joints_energy_l1 = custom_rewards.joints_energy_l1(self)
+        joints_hip_pos_l2 = mdp.rewards.joints_hip_pos_l2(self)
+        joints_thigh_pos_l2 = mdp.rewards.joints_thigh_pos_l2(self)
+        joints_calf_pos_l2 = mdp.rewards.joints_calf_pos_l2(self)
+        joints_acc_l2 = mdp.rewards.joints_acc_l2(self)
+        joints_torques_l2 = mdp.rewards.joints_torques_l2(self)
+        joints_energy_l1 = mdp.rewards.joints_energy_l1(self)
 
-        feet_air_time = custom_rewards.feet_air_time(self)
-        feet_air_time_variance = custom_rewards.feet_air_time_variance(self)
+        feet_air_time = mdp.rewards.feet_air_time(self)
+        feet_air_time_variance = mdp.rewards.feet_air_time_variance(self)
 
-        feet_slide = custom_rewards.feet_slide(self)
-        feet_landing_vel_l2 = custom_rewards.feet_landing_vel_l2(self)
-        feet_edge_stance = custom_rewards.feet_edge_stance(self)
-        feet_edge_swing = custom_rewards.feet_edge_swing(self)
-        periodic_contact_suggestion = custom_rewards.periodic_contact_suggestion(self)
-        stance_contact_suggestion = custom_rewards.stance_contact_suggestion(self)
-        feet_min_stance_contacts = custom_rewards.feet_min_stance_contacts(self)
-        feet_height_clearance_mujoco_aperiodic = custom_rewards.feet_height_clearance_mujoco_aperiodic(self)
-        feet_height_clearance_mujoco_periodic = custom_rewards.feet_height_clearance_mujoco_periodic(self)
-        feet_swing_trajectory_periodic = custom_rewards.feet_swing_trajectory_periodic(self)
-        feet_swing_trajectory_aperiodic = custom_rewards.feet_swing_trajectory_aperiodic(self)
-        feet_height_clearance_periodic = custom_rewards.feet_height_clearance_periodic(self)
-        feet_height_clearance_aperiodic = custom_rewards.feet_height_clearance_aperiodic(self)
-        feet_to_hip_distance_l2 = custom_rewards.feet_to_hip_distance_l2(self)
-        feet_vertical_surface_contacts = custom_rewards.feet_vertical_surface_contacts(self)
+        feet_slide = mdp.rewards.feet_slide(self)
+        feet_landing_vel_l2 = mdp.rewards.feet_landing_vel_l2(self)
+        feet_edge_stance = mdp.rewards.feet_edge_stance(self)
+        feet_edge_swing = mdp.rewards.feet_edge_swing(self)
+        periodic_contact_suggestion = mdp.rewards.periodic_contact_suggestion(self)
+        stance_contact_suggestion = mdp.rewards.stance_contact_suggestion(self)
+        feet_min_stance_contacts = mdp.rewards.feet_min_stance_contacts(self)
+        feet_height_clearance_mujoco_aperiodic = mdp.rewards.feet_height_clearance_mujoco_aperiodic(self)
+        feet_height_clearance_mujoco_periodic = mdp.rewards.feet_height_clearance_mujoco_periodic(self)
+        feet_swing_trajectory_periodic = mdp.rewards.feet_swing_trajectory_periodic(self)
+        feet_swing_trajectory_aperiodic = mdp.rewards.feet_swing_trajectory_aperiodic(self)
+        feet_height_clearance_periodic = mdp.rewards.feet_height_clearance_periodic(self)
+        feet_height_clearance_aperiodic = mdp.rewards.feet_height_clearance_aperiodic(self)
+        feet_to_hip_distance_l2 = mdp.rewards.feet_to_hip_distance_l2(self)
+        feet_vertical_surface_contacts = mdp.rewards.feet_vertical_surface_contacts(self)
 
-        fmp_style = custom_rewards.fmp_style(self)
+        fmp_style = mdp.rewards.fmp_style(self)
 
         rewards = {
             "track_height_exp": track_height_exp * self.cfg.rewards_cfg.height_reward_scale * self.step_dt,
@@ -782,7 +781,7 @@ class LocomotionEnv(DirectRLEnv):
             ]
 
         # Reset commands
-        custom_events._get_new_random_commands(self, env_ids)
+        mdp.events._get_new_random_commands(self, env_ids)
 
         # Reset swing peak
         self._swing_peak[env_ids] = torch.tensor([0.0, 0.0, 0.0, 0.0], device=self.device)
@@ -831,7 +830,7 @@ class LocomotionEnv(DirectRLEnv):
             default_root_state[:, 3:7] = math_utils.random_yaw_orientation(env_ids.shape[0], device=self.device)
         # The desired heading of the heading mode commands starts at the spawn yaw
         _, _, spawn_yaw = math_utils.euler_xyz_from_quat(default_root_state[:, 3:7])
-        custom_events._reset_heading_commands(self, env_ids, spawn_yaw)
+        mdp.events._reset_heading_commands(self, env_ids, spawn_yaw)
         self._robot.write_root_pose_to_sim(default_root_state[:, :7], env_ids)
         self._robot.write_root_velocity_to_sim(default_root_state[:, 7:], env_ids)
         self._robot.write_joint_state_to_sim(joint_pos, joint_vel, None, env_ids)
@@ -872,8 +871,8 @@ class LocomotionEnv(DirectRLEnv):
 
 
     def _set_debug_vis_impl(self, debug_vis: bool):
-        custom_visualizations._set_debug_vis_impl(self, debug_vis)
+        mdp.visualizations._set_debug_vis_impl(self, debug_vis)
 
 
     def _debug_vis_callback(self, event):
-        custom_visualizations._debug_vis_callback(self, event)
+        mdp.visualizations._debug_vis_callback(self, event)

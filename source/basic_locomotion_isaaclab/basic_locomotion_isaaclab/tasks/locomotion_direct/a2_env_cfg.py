@@ -38,9 +38,8 @@ from isaaclab.utils.noise import GaussianNoiseCfg, NoiseModelWithAdditiveBiasCfg
 from basic_locomotion_isaaclab.assets.a2_asset import A2_CFG 
 from isaaclab.terrains.config.rough import ROUGH_TERRAINS_CFG
 
-import basic_locomotion_isaaclab.tasks.custom_events as custom_events
-import basic_locomotion_isaaclab.tasks.custom_curriculums as custom_curriculums
-from basic_locomotion_isaaclab.tasks.locomotion.unitree_l2_lidar import UnitreeL2PatternCfg
+import basic_locomotion_isaaclab.tasks.locomotion_direct.mdp as locomotion_mdp
+from basic_locomotion_isaaclab.tasks.locomotion_direct.unitree_l2_lidar import UnitreeL2PatternCfg
 
 @configclass
 class EventCfg:
@@ -97,7 +96,7 @@ class EventCfg:
     
     
     randomize_joint_parameters = EventTerm(
-        func=custom_events.randomize_joint_parameters,
+        func=locomotion_mdp.events.randomize_joint_parameters,
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
@@ -121,7 +120,7 @@ class EventCfg:
     )
 
     randomize_pace_actuator_delay = EventTerm(
-        func=custom_events.randomize_pace_actuator_delay,
+        func=locomotion_mdp.events.randomize_pace_actuator_delay,
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]),
@@ -340,7 +339,7 @@ class CurriculumCfg:
     velocity_move_up_error_percent = 20.0
     velocity_move_down_error_percent = 50.0
 
-    # sgs (see sgs.py and arXiv:2610.12465), the velocity commands stay random
+    # sgs (see mdp/sgs.py and arXiv:2610.12465), the velocity commands stay random
     sgs_num_directions = 4 # travel direction bins (spawn yaw), configurations = rows x cols x sgs_num_directions of the terrain
     # Outcomes kept for each configuration: few, so that the success rate follows the policy (with 10 x 20 tiles and
     # 4 directions each configuration is visited about every 10 iterations with 4096 envs)
@@ -358,7 +357,7 @@ class CurriculumCfg:
 
 @configclass
 class RewardsCfg:
-    """Reward scales and parameters (custom_rewards.py). Some parameters are also used elsewhere, as noted next to them."""
+    """Reward scales and parameters (mdp/rewards.py). Some parameters are also used elsewhere, as noted next to them."""
 
     # Desired tracking variables
     desired_base_height = 0.30 # also used by the privileged observations of the critic
@@ -695,7 +694,7 @@ class A2RoughBlindEnvCfg(A2FlatEnvCfg):
 
     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
     # The critic always gets the distance of each foot from the closest edge of the edge height grid (privileged, see
-    # custom_observations._get_privileged_observation_asymmetric)
+    # mdp.observations._get_privileged_observation_asymmetric)
     edge_height_scanner = RayCasterCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base",
         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),

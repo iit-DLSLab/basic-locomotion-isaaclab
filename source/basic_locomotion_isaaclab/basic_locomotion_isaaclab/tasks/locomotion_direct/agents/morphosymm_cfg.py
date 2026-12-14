@@ -66,7 +66,7 @@ def build_morphologycal_symmetries_cfg(env_cfg, base_cfg=None):
     if getattr(env_cfg, "perceptive_height_scanner", None) is not None:
         actor += [heightmap(env_cfg.perceptive_height_scanner)]
 
-    # Critic: the actor observations + the privileged ones (custom_observations._get_privileged_observation_asymmetric)
+    # Critic: the actor observations + the privileged ones (mdp.observations._get_privileged_observation_asymmetric)
     critic = list(actor)
     if env_cfg.observations_cfg.use_asymmetric_ppo:
         critic += ["clock_data"] * 6  # P and D gains (hip, thigh, calf of each foot)

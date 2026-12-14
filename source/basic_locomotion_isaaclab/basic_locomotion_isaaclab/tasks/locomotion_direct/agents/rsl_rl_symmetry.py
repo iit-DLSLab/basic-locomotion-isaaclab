@@ -89,7 +89,7 @@ def gains(env):
 
 
 def privileged(env):
-    """custom_observations._get_privileged_observation_asymmetric."""
+    """mdp.observations._get_privileged_observation_asymmetric."""
     terms = gains(env)
     terms += [vector()]  # clean base linear velocity
     terms += [invariant(2)]  # height error, terrain pitch
@@ -101,7 +101,7 @@ def privileged(env):
 
 
 def rma(env):
-    """custom_observations._get_privileged_observation_rma."""
+    """mdp.observations._get_privileged_observation_rma."""
     assert not env.cfg.rma_cfg.rma_use_latent_space, "The RMA latent (random projection) has no mirror: disable the symmetry"
     names = list(env._robot.joint_names)  # the friction coefficients are in the articulation joint order
     return gains(env) + [joints(names, None)] * 2  # gains, static friction, viscous friction

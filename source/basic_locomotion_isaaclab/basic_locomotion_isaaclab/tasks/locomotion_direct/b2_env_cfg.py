@@ -20,6 +20,7 @@ from isaaclab_newton.physics import (
 from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab.physics import PhysxAutoCfg
+from isaaclab.envs import ViewerCfg
 from isaaclab.terrains import TerrainImporterCfg
 import isaaclab.terrains as terrain_gen
 from isaaclab.terrains.terrain_generator_cfg import TerrainGeneratorCfg
@@ -27,11 +28,10 @@ from isaaclab.sensors import ImuCfg
 from isaaclab.utils.configclass import configclass
 from isaaclab.utils.noise import GaussianNoiseCfg, NoiseModelWithAdditiveBiasCfg
 
-from basic_locomotion_isaaclab.assets.hyqreal_asset import HYQREAL_CFG # isort: skip
-from isaaclab.terrains.config.rough import ROUGH_TERRAINS_CFG  # isort: skip
+from basic_locomotion_isaaclab.assets.b2_asset import B2_CFG 
+from isaaclab.terrains.config.rough import ROUGH_TERRAINS_CFG
 
-import basic_locomotion_isaaclab.tasks.custom_events as custom_events
-import basic_locomotion_isaaclab.tasks.custom_curriculums as custom_curriculums
+import basic_locomotion_isaaclab.tasks.locomotion_direct.mdp as locomotion_mdp
 
 @configclass
 class EventCfg:
@@ -54,8 +54,17 @@ class EventCfg:
         mode="startup",
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="base"),
-            "mass_distribution_params": (-5.0, 25.0),
+            "mass_distribution_params": (-5.0, 5.0),
             "operation": "add",
+        },
+    )
+
+    base_com = EventTerm(
+        func=mdp.randomize_rigid_body_com,
+        mode="startup",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names="base"),
+            "com_range": {"x": (-0.02, 0.02), "y": (-0.02, 0.02), "z": (-0.02, 0.02)},
         },
     )
 
@@ -72,57 +81,23 @@ class EventCfg:
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="base"),
-            "force_range": (-15.0, 15.0),
-            "torque_range": (-15.0, 15.0),
+            "force_range": (-5.0, 5.0),
+            "torque_range": (-5.0, 5.0),
         },
     )
     
-
-    """scale_all_joint_friction_model = EventTerm(
-        func=custom_events.randomize_joint_friction_model,
-        mode="startup",
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
-                "friction_distribution_params": (0.2, 2.0),
-                "operation": "scale"},
-    )
-
-
-    scale_all_joint_armature_model = EventTerm(
-        func=custom_events.randomize_joint_friction_model,
-        mode="startup",
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
-                "armature_distribution_params": (0.0, 1.0),
-                "operation": "scale"},
-    )"""
-
+    
     randomize_joint_parameters = EventTerm(
-        func=mdp.randomize_joint_parameters,
+        func=locomotion_mdp.events.randomize_joint_parameters,
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
-            "friction_distribution_params": (0.2, 2.0),
-            "armature_distribution_params": (0.0, 1.0),
+            "friction_distribution_params": (0.8, 1.2),
+            "armature_distribution_params": (0.8, 1.2),
             "operation": "scale",
             "distribution": "uniform",
         },
     )
-
-    scale_all_joint_first_order_delay_filter_model = EventTerm(
-        func=custom_events.randomize_joint_delay_model,
-        mode="startup",
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
-                "first_order_delay_filter_distribution_params": (0.1, 0.3),
-                "operation": "abs"},
-    )
-    
-    scale_all_joint_second_order_delay_filter_model = EventTerm(
-        func=custom_events.randomize_joint_delay_model,
-        mode="startup",
-        params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
-                "second_order_delay_filter_distribution_params": (0.1, 0.3),
-                "operation": "abs"},
-    )
-
 
     actuator_gains = EventTerm(
         func=mdp.randomize_actuator_gains,
@@ -133,6 +108,15 @@ class EventCfg:
             "damping_distribution_params": (0.8, 1.2),
             "operation": "scale",
             "distribution": "uniform",
+        },
+    )
+
+    randomize_pace_actuator_delay = EventTerm(
+        func=locomotion_mdp.events.randomize_pace_actuator_delay,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]),
+            "min_delay": 0,
         },
     )
     
@@ -347,7 +331,7 @@ class CurriculumCfg:
     velocity_move_up_error_percent = 20.0
     velocity_move_down_error_percent = 50.0
 
-    # sgs (see sgs.py and arXiv:2610.12465), the velocity commands stay random
+    # sgs (see mdp/sgs.py and arXiv:2610.12465), the velocity commands stay random
     sgs_num_directions = 4 # travel direction bins (spawn yaw), configurations = rows x cols x sgs_num_directions of the terrain
     # Outcomes kept for each configuration: few, so that the success rate follows the policy (with 10 x 20 tiles and
     # 4 directions each configuration is visited about every 10 iterations with 4096 envs)
@@ -365,10 +349,10 @@ class CurriculumCfg:
 
 @configclass
 class RewardsCfg:
-    """Reward scales and parameters (custom_rewards.py). Some parameters are also used elsewhere, as noted next to them."""
+    """Reward scales and parameters (mdp/rewards.py). Some parameters are also used elsewhere, as noted next to them."""
 
     # Desired tracking variables
-    desired_base_height = 0.5 # also used by the privileged observations of the critic
+    desired_base_height = 0.485 # also used by the privileged observations of the critic
     foot_radius = 0.032 # radius of the foot collision sphere
 
     # Gait: step frequency, duty factor and phase offset of each leg for the periodic rewards. Also used by the clock
@@ -409,9 +393,9 @@ class RewardsCfg:
 
 
     # Joint reward scale
-    joints_torque_reward_scale = -0.5e-7 
+    joints_torque_reward_scale = -2.5e-6
     joints_accel_reward_scale = -2.5e-7
-    joints_energy_reward_scale = -1.5e-5
+    joints_energy_reward_scale = -1e-4
     joints_hip_position_reward_scale = -0.1
     joints_thigh_position_reward_scale = -0.1
     joints_calf_position_reward_scale = -0.001
@@ -439,10 +423,10 @@ class RewardsCfg:
     feet_slide_reward_scale = -0.25 * 0.0
 
     feet_landing_vel_reward_scale = -0.5
-    
+
     feet_to_hip_distance_reward_scale = -1.5
     # This is used in loocmotion_env.py for the above reward
-    desired_hip_offset_y = 0.165
+    desired_hip_offset_y = 0.12
     desired_hip_offset_x = 0.0
 
     feet_edge_stance_reward_scale = -0.0
@@ -474,7 +458,7 @@ class RewardsCfg:
 
 
 @configclass
-class HyQRealFlatEnvCfg(DirectRLEnvCfg):
+class B2FlatEnvCfg(DirectRLEnvCfg):
    # env
     episode_length_s = 20.0
     decimation = 4
@@ -484,7 +468,7 @@ class HyQRealFlatEnvCfg(DirectRLEnvCfg):
     imu = ImuCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base", 
         offset=ImuCfg.OffsetCfg(
-            pos=(0.0, 0.0, 0.0)
+            pos=(0.0, -0.02341, 0.04927)
         ), 
         debug_vis=False)
 
@@ -580,7 +564,7 @@ class HyQRealFlatEnvCfg(DirectRLEnvCfg):
 
 
     # robot
-    robot: ArticulationCfg = HYQREAL_CFG.replace(prim_path="/World/envs/env_.*/Robot")
+    robot: ArticulationCfg = B2_CFG.replace(prim_path="/World/envs/env_.*/Robot")
     contact_sensor: ContactSensorCfg = ContactSensorCfg(
         prim_path="/World/envs/env_.*/Robot/.*", history_length=3, update_period=0.005, track_air_time=True
     )
@@ -590,8 +574,8 @@ class HyQRealFlatEnvCfg(DirectRLEnvCfg):
                            'FL_calf_joint', 'FR_calf_joint', 'RL_calf_joint', 'RR_calf_joint']
 
     # Sign of each joint type after the left-right reflection (agents/rsl_rl_symmetry.py), from the MJCF kinematics:
-    # the hip axes of the right legs are mirrored, so no joint changes sign
-    symmetry_joint_signs = {"hip": 1.0, "thigh": 1.0, "calf": 1.0}
+    # the hip axes are along +x on both sides, so the hips change sign
+    symmetry_joint_signs = {"hip": -1.0, "thigh": 1.0, "calf": 1.0}
 
 
     def __post_init__(self) -> None:
@@ -643,7 +627,7 @@ class HyQRealFlatEnvCfg(DirectRLEnvCfg):
 
 
 @configclass
-class HyQRealRoughBlindEnvCfg(HyQRealFlatEnvCfg):
+class B2RoughBlindEnvCfg(B2FlatEnvCfg):
 
     ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
         # set by the env from curriculum_cfg.terrain_curriculum: with a terrain curriculum ("velocity" or "sgs") the
@@ -702,12 +686,12 @@ class HyQRealRoughBlindEnvCfg(HyQRealFlatEnvCfg):
 
     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
     # The critic always gets the distance of each foot from the closest edge of the edge height grid (privileged, see
-    # custom_observations._get_privileged_observation_asymmetric)
+    # mdp.observations._get_privileged_observation_asymmetric)
     edge_height_scanner = RayCasterCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base",
         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
         ray_alignment='yaw',
-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.6, 1.6]),
+        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.4, 1.4]),
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
         global_world_only=True,
@@ -715,8 +699,8 @@ class HyQRealRoughBlindEnvCfg(HyQRealFlatEnvCfg):
 
 
 @configclass
-class HyQRealRoughVisionEnvCfg(HyQRealRoughBlindEnvCfg):
-
+class B2RoughVisionEnvCfg(B2RoughBlindEnvCfg):
+ 
     def __post_init__(self) -> None:
         super().__post_init__()
 

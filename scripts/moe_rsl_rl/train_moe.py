@@ -85,6 +85,7 @@ from isaaclab.envs import (
     DirectMARLEnv,
     DirectMARLEnvCfg,
     DirectRLEnvCfg,
+    ManagerBasedRLEnv,
     ManagerBasedRLEnvCfg,
     multi_agent_to_single_agent,
 )
@@ -108,6 +109,21 @@ torch.backends.cuda.matmul.allow_tf32 = True
 torch.backends.cudnn.allow_tf32 = True
 torch.backends.cudnn.deterministic = False
 torch.backends.cudnn.benchmark = False
+
+
+class PublishRewardTerms(gym.Wrapper):
+    """Publishes the reward of each term in extras["reward_terms"], as the direct locomotion env does, for the reward
+    decomposition of moe-rsl-rl. The manager-based env keeps them in its reward manager, already multiplied by the
+    term weight: times step_dt they are the terms of the reward returned by step (they sum up to it)."""
+
+    def step(self, action):
+        obs, reward, terminated, truncated, extras = self.env.step(action)
+        env = self.env.unwrapped
+        step_reward = env.reward_manager._step_reward
+        extras["reward_terms"] = {
+            name: step_reward[:, i] * env.step_dt for i, name in enumerate(env.reward_manager.active_terms)
+        }
+        return obs, reward, terminated, truncated, extras
 
 
 def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agent_cfg: RslRlBaseRunnerCfg):
@@ -168,6 +184,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
     # create isaac environment
     env = gym.make(args_cli.task, cfg=env_cfg, render_mode="rgb_array" if args_cli.video else None)
+
+    # the direct locomotion env publishes extras["reward_terms"] itself, the manager-based one through this wrapper
+    if isinstance(env.unwrapped, ManagerBasedRLEnv):
+        env = PublishRewardTerms(env)
 
     # convert to single-agent instance if required by the RL algorithm
     if isinstance(env.unwrapped, DirectMARLEnv):

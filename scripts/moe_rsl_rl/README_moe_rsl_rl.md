@@ -12,7 +12,7 @@ pip install -e <path-to>/moe-rsl-rl --no-deps
 
 ## How to use the state / reward decomposition
 
-- Everything is configured in [moe_cfg.py](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion/agents/moe_cfg.py). `decomposition` selects what is used, and the other sub-cfg is ignored:
+- Everything is configured in [moe_cfg.py](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion_direct/agents/moe_cfg.py). `decomposition` selects what is used, and the other sub-cfg is ignored:
   - `"state"`: mixture of experts, configured in `state_decomposition_cfg` (the experts split the states)
   - `"reward"`: one critic per group of reward terms, configured in `reward_decomposition_cfg` (default: one critic for the feet rewards and one for everything else)
   - `"state+reward"`: both, every critic of the reward decomposition is a mixture of experts

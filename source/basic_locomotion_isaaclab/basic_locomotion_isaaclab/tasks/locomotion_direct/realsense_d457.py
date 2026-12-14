@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from isaaclab.utils.configclass import configclass
 
-from basic_locomotion_isaaclab.tasks.locomotion.realsense_d435 import RealSenseD435Cfg
+from basic_locomotion_isaaclab.tasks.locomotion_direct.realsense_d435 import RealSenseD435Cfg
 
 
 @configclass

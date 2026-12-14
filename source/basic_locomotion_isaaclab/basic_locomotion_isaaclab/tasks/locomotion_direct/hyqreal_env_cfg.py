@@ -6,14 +6,7 @@ from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import CurriculumTermCfg as CurrTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.sensors import (
-    ContactSensorCfg,
-    RayCasterCfg,
-    MultiMeshRayCasterCfg,
-    MultiMeshRayCasterCameraCfg,
-    TiledCameraCfg,
-    patterns,
-)
+from isaaclab.sensors import ContactSensorCfg, RayCasterCfg, MultiMeshRayCasterCameraCfg, TiledCameraCfg, patterns
 from isaaclab.sim import SimulationCfg
 from isaaclab_tasks.utils import PresetCfg
 
@@ -27,7 +20,6 @@ from isaaclab_newton.physics import (
 from isaaclab_ov.physics import OvPhysxCfg
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab.physics import PhysxAutoCfg
-from isaaclab.envs import ViewerCfg
 from isaaclab.terrains import TerrainImporterCfg
 import isaaclab.terrains as terrain_gen
 from isaaclab.terrains.terrain_generator_cfg import TerrainGeneratorCfg
@@ -35,23 +27,10 @@ from isaaclab.sensors import ImuCfg
 from isaaclab.utils.configclass import configclass
 from isaaclab.utils.noise import GaussianNoiseCfg, NoiseModelWithAdditiveBiasCfg
 
-from basic_locomotion_isaaclab.assets.go2_asset import GO2_CFG 
-from isaaclab.terrains.config.rough import ROUGH_TERRAINS_CFG
+from basic_locomotion_isaaclab.assets.hyqreal_asset import HYQREAL_CFG # isort: skip
+from isaaclab.terrains.config.rough import ROUGH_TERRAINS_CFG  # isort: skip
 
-import basic_locomotion_isaaclab.tasks.custom_events as custom_events
-import basic_locomotion_isaaclab.tasks.custom_curriculums as custom_curriculums
-from basic_locomotion_isaaclab.tasks.custom_terrains import HfHolesTerrainCfg, MeshOverhangBoxesTerrainCfg
-from basic_locomotion_isaaclab.tasks.locomotion.unitree_l2_lidar import UnitreeL2PatternCfg
-from basic_locomotion_isaaclab.tasks.locomotion.realsense_d435 import RealSenseD435Cfg
-
-# Visual meshes of the robot in go2.usda, for the ray casters that see it (depth camera, LiDAR): one expression per
-# body depth, each mesh following its body. Not the collision shapes, guides that only approximate the robot.
-GO2_ROBOT_MESHES = [
-    "/World/envs/env_.*/Robot/Geometry/base/base_[0-9]",
-    "/World/envs/env_.*/Robot/Geometry/base/[FR][LR]_hip/hip_[0-9]",
-    "/World/envs/env_.*/Robot/Geometry/base/[FR][LR]_hip/[FR][LR]_thigh/thigh(_mirror)?_[0-9]",
-    "/World/envs/env_.*/Robot/Geometry/base/[FR][LR]_hip/[FR][LR]_thigh/[FR][LR]_calf/(calf(_mirror)?_[0-9]|foot)",
-]
+import basic_locomotion_isaaclab.tasks.locomotion_direct.mdp as locomotion_mdp
 
 @configclass
 class EventCfg:
@@ -74,17 +53,8 @@ class EventCfg:
         mode="startup",
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="base"),
-            "mass_distribution_params": (-5.0, 5.0),
+            "mass_distribution_params": (-5.0, 25.0),
             "operation": "add",
-        },
-    )
-
-    base_com = EventTerm(
-        func=mdp.randomize_rigid_body_com,
-        mode="startup",
-        params={
-            "asset_cfg": SceneEntityCfg("robot", body_names="base"),
-            "com_range": {"x": (-0.02, 0.02), "y": (-0.02, 0.02), "z": (-0.02, 0.02)},
         },
     )
 
@@ -101,23 +71,57 @@ class EventCfg:
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="base"),
-            "force_range": (-5.0, 5.0),
-            "torque_range": (-5.0, 5.0),
+            "force_range": (-15.0, 15.0),
+            "torque_range": (-15.0, 15.0),
         },
     )
     
-    
+
+    """scale_all_joint_friction_model = EventTerm(
+        func=locomotion_mdp.events.randomize_joint_friction_model,
+        mode="startup",
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
+                "friction_distribution_params": (0.2, 2.0),
+                "operation": "scale"},
+    )
+
+
+    scale_all_joint_armature_model = EventTerm(
+        func=locomotion_mdp.events.randomize_joint_friction_model,
+        mode="startup",
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
+                "armature_distribution_params": (0.0, 1.0),
+                "operation": "scale"},
+    )"""
+
     randomize_joint_parameters = EventTerm(
-        func=custom_events.randomize_joint_parameters,
+        func=mdp.randomize_joint_parameters,
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
-            "friction_distribution_params": (0.8, 1.2),
-            "armature_distribution_params": (0.8, 1.2),
+            "friction_distribution_params": (0.2, 2.0),
+            "armature_distribution_params": (0.0, 1.0),
             "operation": "scale",
             "distribution": "uniform",
         },
     )
+
+    scale_all_joint_first_order_delay_filter_model = EventTerm(
+        func=locomotion_mdp.events.randomize_joint_delay_model,
+        mode="startup",
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
+                "first_order_delay_filter_distribution_params": (0.1, 0.3),
+                "operation": "abs"},
+    )
+    
+    scale_all_joint_second_order_delay_filter_model = EventTerm(
+        func=locomotion_mdp.events.randomize_joint_delay_model,
+        mode="startup",
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]), 
+                "second_order_delay_filter_distribution_params": (0.1, 0.3),
+                "operation": "abs"},
+    )
+
 
     actuator_gains = EventTerm(
         func=mdp.randomize_actuator_gains,
@@ -128,15 +132,6 @@ class EventCfg:
             "damping_distribution_params": (0.8, 1.2),
             "operation": "scale",
             "distribution": "uniform",
-        },
-    )
-
-    randomize_pace_actuator_delay = EventTerm(
-        func=custom_events.randomize_pace_actuator_delay,
-        mode="reset",
-        params={
-            "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]),
-            "min_delay": 0,
         },
     )
     
@@ -263,7 +258,7 @@ class ObservationsCfg:
         "clock": (0.01, 0.01),
         "height_map": (0.02, 0.01),
         # offset shared by all the height map cells
-        "height_map_global": (0.02, 0.02),
+        "height_map_global": (0.01, 0.02),
         "rma": (0.02, 0.01),
     }
 
@@ -351,7 +346,7 @@ class CurriculumCfg:
     velocity_move_up_error_percent = 20.0
     velocity_move_down_error_percent = 50.0
 
-    # sgs (see sgs.py and arXiv:2610.12465), the velocity commands stay random
+    # sgs (see mdp/sgs.py and arXiv:2610.12465), the velocity commands stay random
     sgs_num_directions = 4 # travel direction bins (spawn yaw), configurations = rows x cols x sgs_num_directions of the terrain
     # Outcomes kept for each configuration: few, so that the success rate follows the policy (with 10 x 20 tiles and
     # 4 directions each configuration is visited about every 10 iterations with 4096 envs)
@@ -369,11 +364,11 @@ class CurriculumCfg:
 
 @configclass
 class RewardsCfg:
-    """Reward scales and parameters (custom_rewards.py). Some parameters are also used elsewhere, as noted next to them."""
+    """Reward scales and parameters (mdp/rewards.py). Some parameters are also used elsewhere, as noted next to them."""
 
     # Desired tracking variables
-    desired_base_height = 0.30 # also used by the privileged observations of the critic
-    foot_radius = 0.022 # radius of the foot collision sphere
+    desired_base_height = 0.5 # also used by the privileged observations of the critic
+    foot_radius = 0.032 # radius of the foot collision sphere
 
     # Gait: step frequency, duty factor and phase offset of each leg for the periodic rewards. Also used by the clock
     # signal of the observations (observations_cfg.use_clock_signal) and read by the deploy
@@ -410,15 +405,15 @@ class RewardsCfg:
     ang_vel_reward_scale = -0.25
     orientation_reward_scale = -10.0
     height_reward_scale = 1.0
-    
+
 
     # Joint reward scale
-    joints_torque_reward_scale = -2.5e-6 
+    joints_torque_reward_scale = -0.5e-7 
     joints_accel_reward_scale = -2.5e-7
-    joints_energy_reward_scale = -1e-4
-    joints_hip_position_reward_scale = -0.1 * 0.0
-    joints_thigh_position_reward_scale = -0.1 * 0.0
-    joints_calf_position_reward_scale = -0.001 * 0.0
+    joints_energy_reward_scale = -1.5e-5
+    joints_hip_position_reward_scale = -0.1
+    joints_thigh_position_reward_scale = -0.1
+    joints_calf_position_reward_scale = -0.001
    
     
     # Undesired contacts reward scale
@@ -439,14 +434,14 @@ class RewardsCfg:
     # the foot minus the terrain under it), so that the feet are lifted above boxes and steps before reaching them
     feet_swing_obstacle_clearance = True
     feet_swing_obstacle_max_height = 0.18 # [m], the highest obstacle of the rough terrains
-    
-    feet_slide_reward_scale = -0.25*0.0
+
+    feet_slide_reward_scale = -0.25 * 0.0
 
     feet_landing_vel_reward_scale = -0.5
     
     feet_to_hip_distance_reward_scale = -1.5
     # This is used in loocmotion_env.py for the above reward
-    desired_hip_offset_y = 0.095
+    desired_hip_offset_y = 0.165
     desired_hip_offset_x = 0.0
 
     feet_edge_stance_reward_scale = -0.0
@@ -456,7 +451,7 @@ class RewardsCfg:
     feet_edge_height_threshold = 0.05 # height jump between two neighboring points of the edge height grid that counts as an edge, shared by feet_edge_stance, feet_edge_swing and feet_vertical_surface_contacts [m]
     feet_edge_stance_margin = 0.04 # desired horizontal distance of the stance foot sphere from an edge (step lip or riser base) [m]
     visualize_feet_edge_stance_zone = False # black dots on the edge height grid where a stance foot is penalized by feet_edge_stance, white elsewhere (for play with a few envs)
-    visualize_feet_edge_swing_zone = True # transparent red cylinders where a swing foot is penalized by feet_edge_swing
+    visualize_feet_edge_swing_zone = False # transparent red cylinders where a swing foot is penalized by feet_edge_swing
 
     feet_vertical_surface_contacts_reward_scale = -1.5
 
@@ -478,8 +473,8 @@ class RewardsCfg:
 
 
 @configclass
-class Go2FlatEnvCfg(DirectRLEnvCfg):
-    # env
+class HyQRealFlatEnvCfg(DirectRLEnvCfg):
+   # env
     episode_length_s = 20.0
     decimation = 4
 
@@ -488,12 +483,12 @@ class Go2FlatEnvCfg(DirectRLEnvCfg):
     imu = ImuCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base", 
         offset=ImuCfg.OffsetCfg(
-            pos=(-0.02557, 0, 0.04232)
+            pos=(0.0, 0.0, 0.0)
         ), 
         debug_vis=False)
 
     
-    base_state_source = "concurrent_se"  # "ground_truth" | "imu" | "concurrent_se"
+    base_state_source = "ground_truth"  # "ground_truth" | "imu" | "concurrent_se"
     # Concurrent state estimator of the base linear velocity (only with base_state_source == "concurrent_se")
     concurrent_state_est_cfg: ConcurrentStateEstimatorCfg | None = (
         ConcurrentStateEstimatorCfg() if base_state_source == "concurrent_se" else None
@@ -523,7 +518,7 @@ class Go2FlatEnvCfg(DirectRLEnvCfg):
         prim_path="/World/envs/env_.*/Robot/Geometry/base/FL_hip/FL_thigh/FL_calf/FL_foot",
         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
         ray_alignment="yaw",
-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[0.2, 0.2]),  # +/- 10 cm, Go2 takes short steps
+        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[0.3, 0.3]),
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
         global_world_only=True,
@@ -584,7 +579,7 @@ class Go2FlatEnvCfg(DirectRLEnvCfg):
 
 
     # robot
-    robot: ArticulationCfg = GO2_CFG.replace(prim_path="/World/envs/env_.*/Robot")
+    robot: ArticulationCfg = HYQREAL_CFG.replace(prim_path="/World/envs/env_.*/Robot")
     contact_sensor: ContactSensorCfg = ContactSensorCfg(
         prim_path="/World/envs/env_.*/Robot/.*", history_length=3, update_period=0.005, track_air_time=True
     )
@@ -594,8 +589,8 @@ class Go2FlatEnvCfg(DirectRLEnvCfg):
                            'FL_calf_joint', 'FR_calf_joint', 'RL_calf_joint', 'RR_calf_joint']
 
     # Sign of each joint type after the left-right reflection (agents/rsl_rl_symmetry.py), from the MJCF kinematics:
-    # the hip axes are along +x on both sides, so the hips change sign
-    symmetry_joint_signs = {"hip": -1.0, "thigh": 1.0, "calf": 1.0}
+    # the hip axes of the right legs are mirrored, so no joint changes sign
+    symmetry_joint_signs = {"hip": 1.0, "thigh": 1.0, "calf": 1.0}
 
 
     def __post_init__(self) -> None:
@@ -647,7 +642,7 @@ class Go2FlatEnvCfg(DirectRLEnvCfg):
 
 
 @configclass
-class Go2RoughBlindEnvCfg(Go2FlatEnvCfg):
+class HyQRealRoughBlindEnvCfg(HyQRealFlatEnvCfg):
 
     ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
         # set by the env from curriculum_cfg.terrain_curriculum: with a terrain curriculum ("velocity" or "sgs") the
@@ -665,17 +660,12 @@ class Go2RoughBlindEnvCfg(Go2FlatEnvCfg):
             "flat": terrain_gen.MeshPlaneTerrainCfg(
                 proportion=0.2
             ),
-            # scattered boxes with an overhanging top plate, to trip the swing feet
-            "overhang_boxes": MeshOverhangBoxesTerrainCfg(
-                proportion=0.2, num_boxes=50, box_width_range=(0.3, 0.6), box_height_range=(0.05, 0.18),
-                overhang_range=(0.02, 0.04), top_thickness=0.03, platform_width=1.0,
+            "boxes": terrain_gen.MeshRandomGridTerrainCfg(
+                proportion=0.1, grid_width=0.45, grid_height_range=(0.05, 0.10), platform_width=2.0,
             ),
-            #"boxes": terrain_gen.MeshRandomGridTerrainCfg(
-            #    proportion=0.1, grid_width=0.45, grid_height_range=(0.05, 0.10), platform_width=2.0,
-            #),
-            #"star": terrain_gen.MeshStarTerrainCfg(
-            #    proportion=0.1, num_bars=10, bar_width_range=(0.15, 0.20), bar_height_range=(0.05, 0.15), platform_width=2.0,
-            #),
+            "star": terrain_gen.MeshStarTerrainCfg(
+                proportion=0.1, num_bars=10, bar_width_range=(0.15, 0.20), bar_height_range=(0.05, 0.15), platform_width=2.0,
+            ),
             "random_rough": terrain_gen.HfRandomUniformTerrainCfg(
                 proportion=0.1, noise_range=(0.02, 0.06), noise_step=0.02, border_width=0.25
             ),
@@ -686,11 +676,11 @@ class Go2RoughBlindEnvCfg(Go2FlatEnvCfg):
                 proportion=0.1, slope_range=(0.2, 0.4), platform_width=2.0, border_width=0.25
             ),
             "pyramid_stairs": terrain_gen.MeshPyramidStairsTerrainCfg(
-                proportion=0.2, step_height_range=(0.05, 0.13), step_width=0.3,
+                proportion=0.15, step_height_range=(0.05, 0.18), step_width=0.3,
                 platform_width=3.0, border_width=1.0, holes=False,
             ),
             "pyramid_stairs_inv": terrain_gen.MeshInvertedPyramidStairsTerrainCfg(
-                proportion=0.2, step_height_range=(0.05, 0.13), step_width=0.3,
+                proportion=0.15, step_height_range=(0.05, 0.18), step_width=0.3,
                 platform_width=3.0, border_width=1.0, holes=False,
             ),
         },
@@ -711,12 +701,12 @@ class Go2RoughBlindEnvCfg(Go2FlatEnvCfg):
 
     # we add a height scanner for the feet edge rewards (only used in the rewards, so also for blind locomotion)
     # The critic always gets the distance of each foot from the closest edge of the edge height grid (privileged, see
-    # custom_observations._get_privileged_observation_asymmetric)
+    # mdp.observations._get_privileged_observation_asymmetric)
     edge_height_scanner = RayCasterCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base",
         offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
         ray_alignment='yaw',
-        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.2, 1.2]),
+        pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=[1.6, 1.6]),
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
         global_world_only=True,
@@ -724,7 +714,7 @@ class Go2RoughBlindEnvCfg(Go2FlatEnvCfg):
 
 
 @configclass
-class Go2RoughVisionEnvCfg(Go2RoughBlindEnvCfg):
+class HyQRealRoughVisionEnvCfg(HyQRealRoughBlindEnvCfg):
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -739,25 +729,17 @@ class Go2RoughVisionEnvCfg(Go2RoughBlindEnvCfg):
             self.state_space = self.observations_cfg.state_space
 
         self.rewards_cfg.feet_edge_stance_reward_scale = -0.0
-        self.rewards_cfg.feet_edge_swing_reward_scale = -0.0
-
-        # flat terrain with many small and deep holes of fixed size, only for perceptive locomotion: lots of
-        # catastrophic edges to avoid, independent of the difficulty (proportions are normalized by the terrain generator)
-        # self.terrain.terrain_generator.sub_terrains["holes"] = HfHolesTerrainCfg(
-        #     proportion=0.1, num_holes=150, hole_size=0.1, hole_depth=1.0, min_gap=0.3,
-        #     platform_width=1.5, border_width=0.25,
-        # )
 
     # green dots on the terrain hit by the perceptive height scanner, red dots on the height map seen by the policy
     # (with the observation noise)
-    visualize_perceptive_height_with_noise = True
+    visualize_perceptive_height_with_noise = False
 
     # we add a height scanner for perceptive locomotion
     perceptive_height_scanner = RayCasterCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base",
-        offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 2.0)),
+        offset=RayCasterCfg.OffsetCfg(pos=(0.4, 0.0, 2.0)),
         ray_alignment='yaw',
-        pattern_cfg=patterns.GridPatternCfg(resolution=0.1, size=[1.0, 1.0]),
+        pattern_cfg=patterns.GridPatternCfg(resolution=0.1, size=[0.6, 0.8]),
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
         global_world_only=True,
@@ -765,40 +747,23 @@ class Go2RoughVisionEnvCfg(Go2RoughBlindEnvCfg):
 
     #camera_usd = CAMERA_USD_CFG
     use_depth_camera = False
-    # The RealSense D435 of the robot: intrinsics, range and noise of the depth.
-    depth_camera_d435 = RealSenseD435Cfg()
     depth_camera = MultiMeshRayCasterCameraCfg(
         prim_path="/World/envs/env_.*/Robot/Geometry/base",
         update_period=1 / 60,
-        # RealSense D435 mount: looking forward, 20 degrees down. The quaternion is xyzw (Isaac Lab 3) in the ROS
-        # convention, the same mount as depth_camera in iekf-quadruped-isaaclab.
-        offset=MultiMeshRayCasterCameraCfg.OffsetCfg(pos=(0.33, 0.0, 0.08), rot=(-0.579228, 0.579228, -0.405579, 0.405579)),
-        # The terrain and the robot, whose legs enter the image (GO2_ROBOT_MESHES).
+        offset=MultiMeshRayCasterCameraCfg.OffsetCfg(pos=(0.33, 0.0, 0.08), rot=(-0.405579, 0.579228, -0.579228, 0.405579)),
         mesh_prim_paths=[
             "/World/ground",
-            *[MultiMeshRayCasterCameraCfg.RaycastTargetCfg(prim_expr=meshes) for meshes in GO2_ROBOT_MESHES],
+            #MultiMeshRayCasterCameraCfg.RaycastTargetCfg(prim_expr="/World/envs/env_.*/Robot/base/visuals"),
+            #MultiMeshRayCasterCameraCfg.RaycastTargetCfg(prim_expr="/World/envs/env_.*/Robot/FL_.*/visuals"),
+            #MultiMeshRayCasterCameraCfg.RaycastTargetCfg(prim_expr="/World/envs/env_.*/Robot/FR_.*/visuals"),
+            #MultiMeshRayCasterCameraCfg.RaycastTargetCfg(prim_expr="/World/envs/env_.*/Robot/RL_.*/visuals"),
+            #MultiMeshRayCasterCameraCfg.RaycastTargetCfg(prim_expr="/World/envs/env_.*/Robot/RR_.*/visuals"),
         ],
-        pattern_cfg=depth_camera_d435.pattern_cfg(),
-        # As the D435, no depth beyond its range: 0 marks an invalid pixel.
-        max_distance=depth_camera_d435.max_depth,
-        depth_clipping_behavior="zero",
+        pattern_cfg=patterns.PinholeCameraPatternCfg(
+            focal_length=24.0,
+            horizontal_aperture=20.955,
+            height=120,
+            width=240,
+        ),
         debug_vis=True,
-    )
-
-    use_unitree_l2_lidar = False
-    unitree_l2_lidar = MultiMeshRayCasterCfg(
-        prim_path="/World/envs/env_.*/Robot/Geometry/base",
-        # one update per published message (15.4 Hz)
-        update_period=UnitreeL2PatternCfg().message_period,
-        # mounted upside down and pitched forward by 15 deg (Go2 radar joint, rpy=(0, 2.8782, 0))
-        offset=MultiMeshRayCasterCfg.OffsetCfg(pos=(0.31, 0.0, 0.02), rot=(0.0, 0.99134, 0.0, 0.13132)),
-        ray_alignment="base",
-        pattern_cfg=UnitreeL2PatternCfg(),
-        debug_vis=True,
-        # The terrain and the robot (GO2_ROBOT_MESHES).
-        mesh_prim_paths=[
-            "/World/ground",
-            *[MultiMeshRayCasterCfg.RaycastTargetCfg(prim_expr=meshes) for meshes in GO2_ROBOT_MESHES],
-        ],
-        max_distance=2.0,
     )

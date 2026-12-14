@@ -5,7 +5,7 @@ import torch
 import isaaclab.sim as sim_utils
 from isaaclab.markers import VisualizationMarkers, VisualizationMarkersCfg
 
-from .custom_rewards import (
+from .rewards import (
     _get_edge_distance,
     _get_edge_grid_points_xy,
     _get_edge_stance_penalty,
