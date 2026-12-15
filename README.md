@@ -25,9 +25,6 @@ Features:
 - Sim-to-Sim in [Mujoco](https://github.com/google-deepmind/mujoco)
 - Sim-to-Real using ROS2 
 
-Features work in progress - done but not tested:
-- Dagger for depth-to-action policy distillation
-
 
 
 Real-world deployment via:

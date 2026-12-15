@@ -57,7 +57,7 @@ python scripts/rsl_rl/play.py --task=Locomotion-Aliengo-Rough-Blind --num_envs=1
 
 
 
-## Use AMP, Morphological Symmetries, DAGGER, MoE/Multi-Critic
+## Use AMP, Morphological Symmetries, MoE/Multi-Critic
 Each module has its own README in its respective folder under [scripts](./scripts/).
 
 
