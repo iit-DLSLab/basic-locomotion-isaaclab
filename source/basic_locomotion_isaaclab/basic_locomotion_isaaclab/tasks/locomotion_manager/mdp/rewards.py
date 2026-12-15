@@ -124,7 +124,8 @@ def joint_torques_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEn
     return torch.sum(torch.square(t(env.scene[asset_cfg.name].data.applied_torque)), dim=1)
 
 
-def joint_energy_l1(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+def joint_power_l1(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Mechanical power of the joints, sum of |torque * velocity| [W]."""
     robot = env.scene[asset_cfg.name]
     return torch.sum(torch.abs(t(robot.data.applied_torque) * t(robot.data.joint_vel)), dim=1)
 

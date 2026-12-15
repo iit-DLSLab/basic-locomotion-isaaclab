@@ -512,8 +512,8 @@ class RewardsCfg:
         func=mdp.joint_torques_l2,
         weight=-0.5e-7,
     )
-    joint_energy_l1 = RewTerm(
-        func=mdp.joint_energy_l1,
+    joint_power_l1 = RewTerm(
+        func=mdp.joint_power_l1,
         weight=-1.5e-5,
     )
 
