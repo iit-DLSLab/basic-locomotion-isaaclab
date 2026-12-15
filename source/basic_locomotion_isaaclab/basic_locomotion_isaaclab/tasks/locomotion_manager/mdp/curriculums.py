@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 @configclass
 class SgsCfg:
-    """Parameters of Success-Guided Sampling (same names as the CurriculumCfg of the direct env)."""
+    """Parameters of Success-Guided Sampling."""
 
     sgs_num_directions: int = 4
     """Travel direction bins (spawn yaw): configurations = rows x cols x directions of the terrain."""

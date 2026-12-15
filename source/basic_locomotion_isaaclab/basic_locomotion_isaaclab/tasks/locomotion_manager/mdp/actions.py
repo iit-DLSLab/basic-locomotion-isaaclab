@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 class LocomotionJointPositionAction(JointPositionAction):
     """Joint position targets = default joint positions + scale * filtered(clip(noise(action))).
 
-    As in the direct env (locomotion_direct/locomotion_env.py):
+    Processing of the policy output:
     - the action noise model (gaussian + bias sampled at reset) is applied to the policy output first;
     - the noisy action is clipped to +/- ``raw_action_clip``: this clipped action is the "last action" seen by the
       policy and used by the action rate/smoothness rewards (see :attr:`raw_actions`, :attr:`prev_actions`,

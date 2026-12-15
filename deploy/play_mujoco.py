@@ -47,10 +47,10 @@ class PlayMujoco:
         self.locomotion_policy = LocomotionPolicyWrapper(mjModel=self.mjModel)
 
         if self.locomotion_policy.use_vision:
-            resolution_heightmap = config.training_env["perceptive_height_scanner"]["pattern_cfg"]["resolution"]
-            num_rows_heightmap = round(config.training_env["perceptive_height_scanner"]["pattern_cfg"]["size"][0] / resolution_heightmap) + 1
-            num_cols_heightmap = round(config.training_env["perceptive_height_scanner"]["pattern_cfg"]["size"][1] / resolution_heightmap) + 1
-            self.heightmap_offset = config.training_env["perceptive_height_scanner"]["offset"]
+            resolution_heightmap = config.height_scanner["pattern_cfg"]["resolution"]
+            num_rows_heightmap = round(config.height_scanner["pattern_cfg"]["size"][0] / resolution_heightmap) + 1
+            num_cols_heightmap = round(config.height_scanner["pattern_cfg"]["size"][1] / resolution_heightmap) + 1
+            self.heightmap_offset = config.height_scanner["offset"]
             self.heightmap = HeightMap(
                 num_rows=num_rows_heightmap,
                 num_cols=num_cols_heightmap,
@@ -92,7 +92,7 @@ class PlayMujoco:
             self.legs_joints_position = qpos[7:19].copy()
             self.legs_joints_velocity = qvel[6:18].copy()
 
-            if config.training_env["base_state_source"] != "ground_truth":
+            if config.use_imu:
                 imu_linear_acceleration = self.mjData.sensordata[0:3]
                 imu_angular_velocity = self.mjData.sensordata[3:6]
                 imu_orientation = self.mjData.sensordata[9:13]

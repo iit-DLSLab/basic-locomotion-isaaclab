@@ -2,7 +2,7 @@
 height scanners), terrain edges and riser faces (edge height scanner), terrain pitch and height under the base (pose
 height scanner). Shared by the rewards and the privileged observations.
 
-Same computations as the helpers of locomotion_direct/mdp/rewards.py, with the sensors passed explicitly.
+The sensors are passed explicitly.
 """
 
 from __future__ import annotations

@@ -73,6 +73,7 @@ from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlVecEnvWrapper
 
 # Import extensions to set up environment tasks
 import basic_locomotion_isaaclab.tasks  # noqa: F401
+from basic_locomotion_isaaclab.tasks.locomotion_manager.agents import amp_cfg
 
 
 # amp-rsl-rl 2.2.3 still calls the pre-RSL-RL-3.3 ``log_config`` API,
@@ -100,7 +101,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     )
 
     # AMP needs the "amp" observation group from the env and the AMP_PPO algorithm
-    env_cfg.use_amp = True
+    amp_cfg.add_amp_observations(env_cfg)
     agent_cfg.algorithm.class_name = "AMP_PPO"
     # AMP_PPO calls the symmetry function as fn(obs, actions, obs_type), without the env: not supported by
     # agents/rsl_rl_symmetry.py

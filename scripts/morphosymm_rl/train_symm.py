@@ -106,7 +106,7 @@ logger = logging.getLogger(__name__)
 # PLACEHOLDER: Extension template (do not remove this comment)
 # Import extensions to set up environment tasks
 import basic_locomotion_isaaclab.tasks  # noqa: F401
-from basic_locomotion_isaaclab.tasks.locomotion_direct.agents import morphosymm_cfg
+from basic_locomotion_isaaclab.tasks.locomotion_manager.agents import morphosymm_cfg
 
 torch.backends.cuda.matmul.allow_tf32 = True
 torch.backends.cudnn.allow_tf32 = True

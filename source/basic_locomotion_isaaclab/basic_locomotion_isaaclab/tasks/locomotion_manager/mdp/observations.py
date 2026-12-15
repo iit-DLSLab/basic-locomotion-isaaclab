@@ -1,4 +1,4 @@
-"""Observation terms of the locomotion env (same observations as locomotion_direct/locomotion_env.py), on top of
+"""Observation terms of the locomotion env, on top of
 the Isaac Lab ones (base_lin_vel, imu_ang_vel, pva_projected_gravity, joint_pos_rel, joint_vel, generated_commands).
 
 - the last action after the noise and the clip, and the perceptive height map;
@@ -140,7 +140,7 @@ class _SupervisedEstimator(ManagerTermBase):
         return obs
 
     def _iterations(self, env) -> float:
-        # Learning iterations (24 env steps each, as in the direct env)
+        # Learning iterations (24 env steps each)
         return env.common_step_counter / 24.0
 
     def _maybe_train(self, env, batch_size, train_epochs, lr, ep_saving_start, ep_saving_interval):

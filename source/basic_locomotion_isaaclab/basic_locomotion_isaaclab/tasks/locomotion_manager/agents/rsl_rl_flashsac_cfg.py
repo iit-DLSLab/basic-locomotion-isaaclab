@@ -9,7 +9,7 @@
 # This file contains code derived from Isaac Lab Project (BSD-3-Clause license),
 # with modifications by Holiday Robotics (BSD-3-Clause license).
 
-"""Runner/algorithm configuration dataclasses for FlashSAC on Isaac Lab.
+"""Runner/algorithm configuration dataclasses for FlashSAC on Isaac Lab (manager-based locomotion envs).
 
 There is a single unified :class:`FlashSACRunnerCfg` carrying the full FlashSAC benchmark
 hyperparameter set; per-task configs subclass it and
@@ -295,7 +295,8 @@ def get_task_cfg(task_name: str) -> FlashSACRunnerCfg:
 # Velocity locomotion tasks   #
 ###############################
 # FlashSAC uses a single hyperparameter set across tasks, so every config below is the
-# unified FlashSACRunnerCfg with only ``task_name`` overridden.
+# unified FlashSACRunnerCfg with only ``task_name`` (and the action bound) overridden.
+# The action bound matches the clip of the policy output (raw_action_clip of the action term).
 
 
 @register_task
@@ -304,15 +305,16 @@ class LocomotionGo2FlatFlashSACCfg(FlashSACRunnerCfg):
     task_name: str = "Locomotion-Go2-Flat"
     action_bound_scale: float = 3.0
 
+
 @register_task
 @configclass
 class LocomotionGo2RoughBlindFlashSACCfg(FlashSACRunnerCfg):
     task_name: str = "Locomotion-Go2-Rough-Blind"
     action_bound_scale: float = 3.0
 
+
 @register_task
 @configclass
 class LocomotionGo2RoughVisionFlashSACCfg(FlashSACRunnerCfg):
     task_name: str = "Locomotion-Go2-Rough-Vision"
     action_bound_scale: float = 3.0
-    

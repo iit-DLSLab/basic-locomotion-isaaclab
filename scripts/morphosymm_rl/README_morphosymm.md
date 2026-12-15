@@ -5,7 +5,7 @@ These script integrate with morphosymm-rl to train a policy with symmetries.
 
 ## How to use Morphologycal Symmetries
 
-- To train a locomotion policy modify the related cfg file [morphosymm_cfg](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion_direct/agents/morphosymm_cfg.py) with the needed observation.
+- To train a locomotion policy modify the related cfg file [morphosymm_cfg](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion_manager/agents/morphosymm_cfg.py) with the needed observation.
 
 - Check the [how to](https://github.com/iit-DLSLab/morphosymm-rl/blob/main/README_how_to.md) first!!!
 

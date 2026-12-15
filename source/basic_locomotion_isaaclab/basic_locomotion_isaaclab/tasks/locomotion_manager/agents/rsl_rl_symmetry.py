@@ -10,7 +10,7 @@ permutation and a sign, mirrored = obs[perm] * sign:
 - the per-foot terms (clock, contacts, air/contact time, ...) swap left and right; the height maps flip y.
 The actions are offsets from the default joint positions and are mirrored as the joint positions.
 
-Same mirroring as locomotion_direct/agents/rsl_rl_symmetry.py, but the layout of each observation group is read from
+The layout of each observation group is read from
 the observation manager (active terms, their size and their history), so it follows the cfg without being kept in
 sync by hand: each term name has a mirror (permutation, sign) of one step, repeated over its history.
 """

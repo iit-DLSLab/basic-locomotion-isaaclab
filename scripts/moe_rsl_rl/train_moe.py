@@ -112,7 +112,7 @@ torch.backends.cudnn.benchmark = False
 
 
 class PublishRewardTerms(gym.Wrapper):
-    """Publishes the reward of each term in extras["reward_terms"], as the direct locomotion env does, for the reward
+    """Publishes the reward of each term in extras["reward_terms"], for the reward
     decomposition of moe-rsl-rl. The manager-based env keeps them in its reward manager, already multiplied by the
     term weight: times step_dt they are the terms of the reward returned by step (they sum up to it)."""
 
@@ -185,7 +185,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # create isaac environment
     env = gym.make(args_cli.task, cfg=env_cfg, render_mode="rgb_array" if args_cli.video else None)
 
-    # the direct locomotion env publishes extras["reward_terms"] itself, the manager-based one through this wrapper
+    # extras["reward_terms"] for the reward decomposition
     if isinstance(env.unwrapped, ManagerBasedRLEnv):
         env = PublishRewardTerms(env)
 

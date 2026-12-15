@@ -1,5 +1,5 @@
-"""Unitree Aliengo (crawl), manager-based env (ManagerBasedRLEnv). Port of locomotion_direct/aliengo_env_cfg.py: same scene, commands,
-actions, observations, rewards, randomizations, terminations and terrain curriculum, written as manager terms (mdp/).
+"""Unitree Aliengo (crawl), manager-based env (ManagerBasedRLEnv). Scene, commands, actions,
+observations, rewards, randomizations, terminations and terrain curriculum, written as manager terms (mdp/).
 
 AliengoFlatEnvCfg: flat ground. AliengoRoughBlindEnvCfg: rough terrains, blind policy. AliengoRoughVisionEnvCfg: rough terrains,
 the policy also observes a height map around the base.
@@ -20,6 +20,7 @@ from isaaclab.physics import PhysxAutoCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sensors import ContactSensorCfg, ImuCfg, PvaCfg, RayCasterCfg, patterns
 from isaaclab.utils import configclass
+from isaaclab.utils.noise import GaussianNoiseCfg
 from isaaclab_newton.physics import (
     KaminoPADMMSolverCfg,
     MJWarpSolverCfg,
@@ -385,7 +386,6 @@ class ObservationsCfg:
 
 @configclass
 class EventCfg:
-    # startup
     physics_material = EventTerm(
         func=mdp.randomize_rigid_body_material,
         mode="startup",
@@ -423,8 +423,6 @@ class EventCfg:
             "operation": "scale",
         },
     )
-
-    # reset
     base_external_force_torque = EventTerm(
         func=mdp.apply_external_force_torque,
         mode="reset",
@@ -471,13 +469,11 @@ class EventCfg:
         mode="reset",
         params={"position_range": (-0.2, 0.2), "velocity_range": (0.0, 0.0)},
     )
-
-    # interval
     push_robot = EventTerm(
         func=mdp.push_by_setting_velocity,
         mode="interval",
         interval_range_s=(10.0, 15.0),
-        # the timer keeps running across the resets, as in the direct env
+        # the timer keeps running across the resets
         resample_interval_on_reset=False,
         params={
             "velocity_range": {
@@ -704,7 +700,7 @@ class RewardsCfg:
 @configclass
 class TerminationsCfg:
     time_out = DoneTerm(
-        func=mdp.time_out_direct,
+        func=mdp.time_out_before_max_length,
         time_out=True,
     )
     base_contact = DoneTerm(
@@ -846,11 +842,16 @@ class AliengoRoughBlindEnvCfg(AliengoFlatEnvCfg):
 class AliengoRoughVisionEnvCfg(AliengoRoughBlindEnvCfg):
     def __post_init__(self):
         super().__post_init__()
-        # height map: (noise std, bias std) of each cell, then of an offset shared by all the cells
         self.observations.policy.height_map = ObsTerm(
             func=mdp.height_map,
             params={"sensor_name": "perceptive_height_scanner"},
-            noise=mdp.height_map_noise(0.02, 0.01, 0.01, 0.02),
+            noise=mdp.HeightMapNoiseModelCfg(
+                noise_cfg=GaussianNoiseCfg(mean=0.0, std=0.02, operation="add"),  # every step, per cell
+                bias_noise_cfg=GaussianNoiseCfg(mean=0.0, std=0.01, operation="abs"),  # sampled at reset, per cell
+                sample_bias_per_component=True,
+                global_noise_std=0.01,  # every step, shared by all the cells
+                global_bias_std=0.02,  # sampled at reset, shared by all the cells
+            ),
         )
         self.observations.critic.height_map = ObsTerm(
             func=mdp.height_map,

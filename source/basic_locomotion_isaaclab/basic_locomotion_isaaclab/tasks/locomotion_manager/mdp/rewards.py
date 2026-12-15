@@ -1,7 +1,7 @@
-"""Reward terms of the locomotion env (same rewards as locomotion_direct/mdp/rewards.py).
+"""Reward terms of the locomotion env.
 
-Each term returns the unscaled reward: the reward manager multiplies it by the weight of the term and by step_dt, as
-the direct env did with the ``*_reward_scale`` of its RewardsCfg. Terms with weight 0 are not computed.
+Each term returns the unscaled reward: the reward manager multiplies it by the weight of the term and by step_dt.
+Terms with weight 0 are not computed.
 
 Common parameters:
 - ``asset_cfg``: the robot, with ``body_names`` = the feet (FL, FR, RL, RR, preserve_order=True) where per-foot;

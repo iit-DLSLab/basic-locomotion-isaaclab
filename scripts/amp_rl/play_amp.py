@@ -58,6 +58,7 @@ from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlVecEnvWrapper
 
 # Import extensions to set up environment tasks
 import basic_locomotion_isaaclab.tasks  # noqa: F401
+from basic_locomotion_isaaclab.tasks.locomotion_manager.agents import amp_cfg
 
 
 def export_actor(actor, path: str):
@@ -87,7 +88,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     env_cfg.scene.num_envs = args_cli.num_envs if args_cli.num_envs is not None else env_cfg.scene.num_envs
 
     # AMP needs the "amp" observation group from the env and the AMP_PPO algorithm
-    env_cfg.use_amp = True
+    amp_cfg.add_amp_observations(env_cfg)
     agent_cfg.algorithm.class_name = "AMP_PPO"
 
     # set the environment seed

@@ -36,26 +36,31 @@ The dataset fps must match the policy `step_dt` (Aliengo: 200 Hz physics, decima
 
 ## Train a policy with the style reward
 
-Set the scale in the `RewardsCfg` of the env cfg (e.g. [aliengo_env_cfg.py](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion_direct/aliengo_env_cfg.py)); with 0 the prior is not loaded:
+Add the `fmp_style` term to the `RewardsCfg` of the env cfg (e.g. [aliengo_env_cfg.py](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion_manager/aliengo_env_cfg.py)); with weight 0 the prior is not loaded:
 
 ```python
-fmp_style_reward_scale = 1.0
-fmp_prior_path = ".../scripts/fmp/priors/aliengo_fmp.pt"
-fmp_tau_s = 0.5     # lower = stronger pull toward the dataset (paper: 0.4 - 0.8)
-fmp_num_steps = 4
-fmp_kappa = 6.0     # sharpness of the kernel (paper: 2 - 8)
-fmp_group_weights = None  # e.g. {"joints": 2.0}
-fmp_error_norm_warmup_steps = 12000  # 500 iterations with 24 steps
-fmp_error_norm = None  # fixed e_bar (skips the warmup), e.g. 2.0
+fmp_style = RewTerm(
+    func=mdp.fmp_style,
+    weight=1.0,
+    params={
+        "prior_path": ".../scripts/fmp/priors/aliengo_fmp.pt",
+        "tau_s": 0.5,  # lower = stronger pull toward the dataset (paper: 0.4 - 0.8)
+        "num_steps": 4,
+        "kappa": 6.0,  # sharpness of the kernel (paper: 2 - 8)
+        "group_weights": None,  # e.g. {"joints": 2.0}
+        "error_norm_warmup_steps": 12000,  # 500 iterations with 24 steps
+        "error_norm": None,  # fixed e_bar (skips the warmup), e.g. 2.0
+    },
+)
 ```
 
-The term is `fmp_style` in the rewards dict. It is used as any other reward with the standard scripts:
+The term is `fmp_style` in the reward manager. It is used as any other reward with the standard scripts:
 
 ```bash
 python scripts/rsl_rl/train.py --task=Locomotion-Aliengo-Flat --num_envs=4096
 ```
 
-With the multi-critic of [moe_rsl_rl](../moe_rsl_rl/README_moe_rsl_rl.md) (as the paper), give the style its own critic and normalize the advantages, so that the group weights set the share of the style in the policy gradient. In [moe_cfg.py](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion_direct/agents/moe_cfg.py):
+With the multi-critic of [moe_rsl_rl](../moe_rsl_rl/README_moe_rsl_rl.md) (as the paper), give the style its own critic and normalize the advantages, so that the group weights set the share of the style in the policy gradient. In [moe_cfg.py](./../../source/basic_locomotion_isaaclab/basic_locomotion_isaaclab/tasks/locomotion_manager/agents/moe_cfg.py):
 
 ```python
 reward_decomposition_cfg = RewardDecompositionCfg(

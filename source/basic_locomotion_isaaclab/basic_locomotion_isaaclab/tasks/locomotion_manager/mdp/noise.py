@@ -45,13 +45,3 @@ def additive_bias_noise(noise_std: float, bias_std: float) -> NoiseModelWithAddi
         bias_noise_cfg=GaussianNoiseCfg(mean=0.0, std=bias_std, operation="abs"),
         sample_bias_per_component=True,
     )
-
-
-def height_map_noise(noise_std: float, bias_std: float, global_noise_std: float, global_bias_std: float):
-    return HeightMapNoiseModelCfg(
-        noise_cfg=GaussianNoiseCfg(mean=0.0, std=noise_std, operation="add"),
-        bias_noise_cfg=GaussianNoiseCfg(mean=0.0, std=bias_std, operation="abs"),
-        sample_bias_per_component=True,
-        global_noise_std=global_noise_std,
-        global_bias_std=global_bias_std,
-    )

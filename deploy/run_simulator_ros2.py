@@ -113,12 +113,12 @@ class SimulatorROS2(Node):
         self.last_render_time = time.time()
         self.step_num = 0
 
-        # vision policies are the ones trained with the perceptive height scanner
-        self.use_vision = config.training_env.get("perceptive_height_scanner") is not None
+        # vision policies observe the height map of the perceptive height scanner
+        self.use_vision = config.use_vision
         if(self.use_vision):
-            resolution_heightmap = config.training_env["perceptive_height_scanner"]["pattern_cfg"]["resolution"]
-            num_rows_heightmap = round(config.training_env["perceptive_height_scanner"]["pattern_cfg"]["size"][0]/resolution_heightmap) + 1
-            num_cols_heightmap = round(config.training_env["perceptive_height_scanner"]["pattern_cfg"]["size"][1]/resolution_heightmap) + 1
+            resolution_heightmap = config.height_scanner["pattern_cfg"]["resolution"]
+            num_rows_heightmap = round(config.height_scanner["pattern_cfg"]["size"][0]/resolution_heightmap) + 1
+            num_cols_heightmap = round(config.height_scanner["pattern_cfg"]["size"][1]/resolution_heightmap) + 1
             self.heightmap = HeightMap(num_rows=num_rows_heightmap, num_cols=num_cols_heightmap, dist_x=resolution_heightmap, dist_y=resolution_heightmap, mj_model=self.mjModel, mj_data=self.mjData)
 
         # Desired PD
@@ -159,7 +159,7 @@ class SimulatorROS2(Node):
         if self.step_num % round(SCHEDULER_FREQ/HEIGHTMAP_FREQ) == 0 and self.use_vision:
             base_ori_euler_xyz = mujoco_utils.base_ori_euler_xyz(self.mjData)
             heading_orientation_SO3 = mujoco_utils.heading_orientation_SO3(self.mjData)
-            offset_world_frame = config.training_env["perceptive_height_scanner"]["offset"]["pos"] @ heading_orientation_SO3.T
+            offset_world_frame = config.height_scanner["offset"]["pos"] @ heading_orientation_SO3.T
             self.heightmap.update_height_map(self.mjData.qpos[0:3] + offset_world_frame, yaw=base_ori_euler_xyz[2])
 
             rotation = np.empty(9, dtype=np.float64)

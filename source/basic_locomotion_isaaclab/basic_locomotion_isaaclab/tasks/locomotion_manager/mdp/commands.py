@@ -1,6 +1,6 @@
 """Command terms of the locomotion env: base velocity, base pose (while standing) and gait (clock of the legs).
 
-They reproduce the command logic of the direct env (locomotion_direct/mdp/events.py):
+Command logic:
 - base velocity: uniform in +/- the ranges at reset, a new command 400 steps before the time out, a stop from 250 to
   150 steps before it, then a new command; some envs track a desired heading (the yaw rate is a P law on the heading
   error), and the first ``num_standing_envs`` envs always stand;
@@ -126,7 +126,7 @@ class LocomotionVelocityCommand(CommandTerm):
         self.heading_mode[ids] = self._sample_heading_modes(len(ids))
         _, _, yaw = math_utils.euler_xyz_from_quat(t(self.robot.data.root_quat_w)[ids])
         self.heading_target[ids] = yaw
-        # As in the direct env, the schedule and the constraints are applied right away. The env resets the episode
+        # The schedule and the constraints are applied right away. The env resets the episode
         # length after the command manager: the reset envs are at the start of their new episode
         self._update_command(reset_ids=ids)
 

@@ -128,7 +128,7 @@ def main() -> None:
     from isaaclab_flashsac.wrapper import FlashSACVecEnvWrapper
     from rsl_rl_flashsac.runners import OffPolicyRunner
 
-    from basic_locomotion_isaaclab.tasks.locomotion_direct.agents.rsl_rl_flashsac_cfg import get_task_cfg
+    from basic_locomotion_isaaclab.tasks.locomotion_manager.agents.rsl_rl_flashsac_cfg import get_task_cfg
 
     # Resolve the agent configuration and apply CLI overrides
     agent_cfg = get_task_cfg(args_cli.task)

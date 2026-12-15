@@ -30,7 +30,7 @@ import os
 import time
 import torch
 
-from isaaclab.envs import DirectRLEnvCfg
+from isaaclab.envs import ManagerBasedRLEnvCfg
 
 import isaaclab_tasks  # noqa: F401
 from isaaclab_tasks.utils import resolve_task_config
@@ -40,7 +40,7 @@ from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg
 import basic_locomotion_isaaclab.tasks  # noqa: F401
 
 
-def main(env_cfg: DirectRLEnvCfg, agent_cfg: RslRlOnPolicyRunnerCfg):
+def main(env_cfg: ManagerBasedRLEnvCfg, agent_cfg: RslRlOnPolicyRunnerCfg):
     """Replay the AMP dataset."""
     env_cfg.scene.num_envs = args_cli.num_envs
 
@@ -56,11 +56,11 @@ def main(env_cfg: DirectRLEnvCfg, agent_cfg: RslRlOnPolicyRunnerCfg):
 
     # create isaac environment
     env = gym.make(args_cli.task, cfg=env_cfg)
-    robot = env.unwrapped._robot
+    robot = env.unwrapped.scene["robot"]
     sim = env.unwrapped.sim
     device = env.unwrapped.device
     num_envs = env.unwrapped.num_envs
-    env_origins = env.unwrapped._terrain.env_origins
+    env_origins = env.unwrapped.scene.env_origins
 
     # map the dataset joint order to the robot joint order
     joint_ids = robot.find_joints(data["joints_list"], preserve_order=True)[0]

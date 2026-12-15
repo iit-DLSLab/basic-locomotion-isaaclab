@@ -1,9 +1,11 @@
-"""RSL-RL PPO runners of the manager-based locomotion envs (same hyper-parameters as the direct ones)."""
+"""RSL-RL PPO runners of the manager-based locomotion envs."""
 
 from isaaclab.utils.configclass import configclass
 from isaaclab_rl.rsl_rl import RslRlMLPModelCfg, RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg, RslRlSymmetryCfg
 
-from . import moe_cfg
+from copy import deepcopy
+
+from . import amp_cfg, moe_cfg, morphosymm_cfg
 from . import rsl_rl_symmetry
 
 # Left-right symmetry: every mini-batch also contains the mirror of its samples (see rsl_rl_symmetry.py)
@@ -44,6 +46,13 @@ class FlatPPORunnerCfg(RslRlOnPolicyRunnerCfg):
         max_grad_norm=1.0,
         symmetry_cfg=SYMMETRY_CFG,
     )
+
+    # AMP (amp-rsl-rl, read only by scripts/amp_rl, which also adds the "amp" observation group to the env)
+    dataset = deepcopy(amp_cfg.dataset)
+    discriminator = deepcopy(amp_cfg.discriminator)
+
+    # Morphosymm-rl (read only by scripts/morphosymm_rl, which fills it from the observation groups of the env)
+    morphologycal_symmetries_cfg = morphosymm_cfg.morphologycal_symmetries_cfg
 
     # Mixture of Expert Stuff (moe-rsl-rl, read only by scripts/moe_rsl_rl). The reward decomposition needs the
     # per-term rewards, published by train_moe.py in extras["reward_terms"] (see PublishRewardTerms there)

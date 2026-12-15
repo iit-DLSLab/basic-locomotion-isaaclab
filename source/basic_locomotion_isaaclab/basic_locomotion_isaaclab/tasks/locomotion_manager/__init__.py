@@ -1,6 +1,6 @@
-"""Manager-based locomotion environments (ManagerBasedRLEnv), port of locomotion_direct.
+"""Manager-based locomotion environments (ManagerBasedRLEnv).
 
-Registered as Locomotion-Manager-<Robot>-{Flat, Rough-Blind, Rough-Vision}.
+Registered as Locomotion-<Robot>-{Flat, Rough-Blind, Rough-Vision}.
 """
 
 import gymnasium as gym
@@ -29,7 +29,7 @@ for _robot, (_flat, _rough_blind, _rough_vision) in _ENVS.items():
         ("Rough-Vision", _rough_vision, "RoughPPORunnerCfg"),
     ):
         gym.register(
-            id=f"Locomotion-Manager-{_robot}-{_variant}",
+            id=f"Locomotion-{_robot}-{_variant}",
             entry_point="isaaclab.envs:ManagerBasedRLEnv",
             disable_env_checker=True,
             kwargs={
