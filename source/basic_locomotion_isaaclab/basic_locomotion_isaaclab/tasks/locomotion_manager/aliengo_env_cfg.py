@@ -16,20 +16,15 @@ from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as DoneTerm
-from isaaclab.physics import PhysxAutoCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sensors import ContactSensorCfg, ImuCfg, PvaCfg, RayCasterCfg, patterns
 from isaaclab.utils import configclass
 from isaaclab.utils.noise import GaussianNoiseCfg
 from isaaclab_newton.physics import (
-    KaminoPADMMSolverCfg,
     MJWarpSolverCfg,
     NewtonCfg,
     NewtonShapeCfg,
 )
-from isaaclab_ov.physics import OvPhysxCfg
-from isaaclab_physx.physics import PhysxCfg
-from isaaclab_tasks.utils import PresetCfg
 
 from basic_locomotion_isaaclab.assets.aliengo_asset import ALIENGO_CFG
 
@@ -70,36 +65,6 @@ FEET_SWING_PARAMS = {
 
 # History of the proprioceptive observations
 HISTORY_LENGTH = 5
-
-##
-# Physics
-##
-
-
-@configclass
-class PhysicsCfg(PresetCfg):
-    isaacsim_physx = PhysxCfg(gpu_max_rigid_patch_count=2**23)
-    ovphysx = OvPhysxCfg(gpu_max_rigid_patch_count=2**23)
-    physx = PhysxAutoCfg(
-        isaacsim_physx=isaacsim_physx,
-        ovphysx=ovphysx,
-    )
-    newton_mjwarp = NewtonCfg(
-        solver_cfg=MJWarpSolverCfg(
-            njmax=1000,
-            nconmax=300,
-            cone="pyramidal",
-            impratio=1.0,
-            integrator="implicitfast",
-            use_mujoco_contacts=False,
-        ),
-        num_substeps=2,
-        debug_mode=False,
-        default_shape_cfg=NewtonShapeCfg(margin=0.0, ke=160000.0, kd=1100.0),
-    )
-    newton_kamino = NewtonCfg(solver_cfg=KaminoPADMMSolverCfg(max_contacts_per_world=64))
-    default = newton_mjwarp
-
 
 ##
 # Scene
@@ -746,7 +711,19 @@ class AliengoFlatEnvCfg(ManagerBasedRLEnvCfg):
         self.sim.dt = 1 / 200
         self.sim.render_interval = self.decimation
         self.sim.physics_material = self.scene.terrain.physics_material
-        self.sim.physics = PhysicsCfg()
+        self.sim.physics = NewtonCfg(
+            solver_cfg=MJWarpSolverCfg(
+                njmax=1000,
+                nconmax=300,
+                cone="pyramidal",
+                impratio=1.0,
+                integrator="implicitfast",
+                use_mujoco_contacts=False,
+            ),
+            num_substeps=2,
+            debug_mode=False,
+            default_shape_cfg=NewtonShapeCfg(margin=0.0, ke=160000.0, kd=1100.0),
+        )
         self.sim.use_newton_actuators = False
         # the contact sensor updates at the physics rate
         self.scene.contact_forces.update_period = self.sim.dt
