@@ -31,7 +31,7 @@ from basic_locomotion_isaaclab.assets.pegasus_asset import PEGASUS_CFG
 
 from . import mdp
 from .mdp.utils import CALVES, FEET, HIPS, THIGHS
-from .terrains import MeshOverhangBoxesTerrainCfg
+from .terrains import MeshOverhangBoxesTerrainCfg, MeshSteppingStonesTerrainCfg
 
 ##
 # Robot constants
@@ -199,6 +199,9 @@ class CommandsCfg:
         duty_factor=0.65,  # fraction of the step in stance
         phase_offset=[0.0, 0.5, 0.5, 0.0],  # FL, FR, RL, RR
     )
+    # no command: draws the edge map of the edge height scanner (black dots on the terrain edges, white elsewhere).
+    # Computed only when a visualizer runs (never in headless training); off with env.commands.edge_map.debug_vis=false
+    edge_map = mdp.EdgeMapVisualizationCommandCfg(edge_height_threshold=EDGE_HEIGHT_THRESHOLD, debug_vis=True)
 
 
 @configclass
@@ -597,7 +600,7 @@ class RewardsCfg:
     # Feet edge terms: zero without the edge height scanner (flat env)
     # feet_edge_stance = RewTerm(
     #     func=mdp.feet_edge_stance,
-    #     weight=0.0,
+    #     weight=-0.05,
     #     params={
     #         "asset_cfg": ROBOT_FEET,
     #         "sensor_cfg": CONTACT_FEET,
@@ -790,6 +793,25 @@ class PegasusRoughBlindEnvCfg(PegasusFlatEnvCfg):
 class PegasusRoughVisionEnvCfg(PegasusRoughBlindEnvCfg):
     def __post_init__(self):
         super().__post_init__()
+        # stepping stones, only for the vision policy: deep gaps of 10 cm (difficulty 0) up to 10-20 cm (difficulty 1)
+        # with vertical walls, stone tops in +-5 cm around 0. The proportions of the sub-terrains are normalized by
+        # the generator
+        self.scene.terrain.terrain_generator.sub_terrains["stepping_stones"] = MeshSteppingStonesTerrainCfg(
+            proportion=0.1,
+            stone_width_range=(0.4, 0.8),
+            gap_range=(0.10, 0.20),
+            stone_height_max=0.05,
+            holes_depth=1.0,
+            platform_width=2.0,
+        )
+        # the feet are pulled toward their nominal foothold under the hip less when that foothold is close to a
+        # terrain edge, so that the policy can land them elsewhere (see mdp.feet_to_hip_distance_l2)
+        self.rewards.feet_to_hip_distance_l2.params.update({
+            "edge_gating": True,
+            "edge_height_threshold": EDGE_HEIGHT_THRESHOLD,
+            "gating_distance": 0.15,
+            "gating_min_weight": 0.2,
+        })
         self.observations.policy.height_map = ObsTerm(
             func=mdp.height_map,
             params={"sensor_name": "perceptive_height_scanner"},

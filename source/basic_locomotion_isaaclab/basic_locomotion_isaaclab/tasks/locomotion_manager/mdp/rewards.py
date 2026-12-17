@@ -402,8 +402,20 @@ def feet_to_hip_distance_l2(
     hip_cfg: SceneEntityCfg,
     desired_hip_offset_x: float = 0.0,
     desired_hip_offset_y: float = 0.0,
+    edge_gating: bool = False,
+    edge_height_threshold: float = 0.05,
+    gating_distance: float = 0.15,
+    gating_min_weight: float = 0.2,
+    scanner_name: str = "edge_height_scanner",
 ) -> torch.Tensor:
-    """Horizontal distance (heading frame) of each foot from its hip, shifted outward by the desired offsets."""
+    """Horizontal distance (heading frame) of each foot from its hip, shifted outward by the desired offsets.
+
+    With edge_gating, the term of each foot is scaled by gating_min_weight + (1 - gating_min_weight) *
+    clamp(d / gating_distance, 0, 1), with d the distance of its nominal foothold (the hip shifted by the offsets,
+    where the term pulls the foot) from the closest terrain edge of the edge height grid: near an edge the foot is free
+    to land elsewhere. The nominal foothold does not depend on the foot, so the policy cannot lower the term by moving
+    the foot toward an edge. Weight 1 without the scanner, outside the grid or without an edge nearby.
+    """
     robot = env.scene[asset_cfg.name]
     offset_y = torch.tensor([-1.0, 1.0, -1.0, 1.0], device=env.device) * desired_hip_offset_y
     offset_x = torch.tensor([-1.0, -1.0, 1.0, 1.0], device=env.device) * desired_hip_offset_x
@@ -414,7 +426,22 @@ def feet_to_hip_distance_l2(
     hips_h = torch.matmul(rot_w2h.transpose(1, 2), (body_pos[:, hip_cfg.body_ids, :3] - root_pos).transpose(1, 2))
     distance_x = torch.square(feet_h[:, 0] + offset_x.unsqueeze(0) - hips_h[:, 0])
     distance_y = torch.square(feet_h[:, 1] + offset_y.unsqueeze(0) - hips_h[:, 1])
-    return torch.sum(torch.sqrt(distance_x + distance_y), dim=1) / 4.0
+    distance = torch.sqrt(distance_x + distance_y)  # (num_envs, 4)
+
+    if edge_gating and scanner_name in env.scene.sensors:
+        scanner = env.scene.sensors[scanner_name]
+        # nominal footholds in the heading frame (the hips shifted by the offsets), then in the world
+        nominal_h = hips_h.clone()  # (num_envs, 3, 4)
+        nominal_h[:, 0] -= offset_x.unsqueeze(0)
+        nominal_h[:, 1] -= offset_y.unsqueeze(0)
+        nominal_w = torch.matmul(rot_w2h, nominal_h).transpose(1, 2) + root_pos  # (num_envs, 4, 3)
+        nominal_xy, inside = terrain_utils.points_xy_in_scanner(env, nominal_w, scanner)
+        edge_distance = terrain_utils.edge_distance(env, scanner, nominal_xy, edge_height_threshold)
+        edge_distance = torch.where(inside, edge_distance, torch.full_like(edge_distance, torch.inf))
+        weight = gating_min_weight + (1.0 - gating_min_weight) * torch.clamp(edge_distance / gating_distance, max=1.0)
+        distance = distance * weight
+
+    return torch.sum(distance, dim=1) / 4.0
 
 
 def feet_edge_stance(

@@ -90,6 +90,86 @@ class MeshOverhangBoxesTerrainCfg(SubTerrainBaseCfg):
     """The minimum free distance between two boxes (in m)."""
 
 
+def stepping_stones_terrain(difficulty: float, cfg: "MeshSteppingStonesTerrainCfg") -> tuple[list[trimesh.Trimesh], np.ndarray]:
+    """Generate a grid of rectangular stepping stones separated by deep gaps, each stone at a random height around 0.
+
+    A mesh terrain (boxes), so that the gaps have their exact width and vertical walls: the height field stepping
+    stones of Isaac Lab round the gaps to the horizontal scale and widen them in the mesh conversion. The stones are
+    laid on a grid, with a random gap after each grid line in [gap_range[0], gap_range[0] + difficulty *
+    (gap_range[1] - gap_range[0])], and get narrower with the difficulty. The grid cells at the center make a flat
+    platform at height 0 for the spawn.
+    """
+    stone_width = cfg.stone_width_range[1] - difficulty * (cfg.stone_width_range[1] - cfg.stone_width_range[0])
+    gap_max = cfg.gap_range[0] + difficulty * (cfg.gap_range[1] - cfg.gap_range[0])
+
+    def grid_lines(length: float) -> list[tuple[float, float]]:
+        # (start, stop) of the stones along one axis, from 0 to length, the first one cut at a random offset
+        lines, start = [], -np.random.uniform(0.0, stone_width)
+        while start < length:
+            lines.append((max(0.0, start), min(length, start + stone_width)))
+            start += stone_width + np.random.uniform(cfg.gap_range[0], gap_max)
+        return [(a, b) for a, b in lines if b - a > 0.02]
+
+    def platform_cells(lines: list[tuple[float, float]], center: float) -> tuple[int, int]:
+        # first and last index of the stones that touch the central platform
+        half = 0.5 * cfg.platform_width
+        inside = [i for i, (a, b) in enumerate(lines) if b > center - half and a < center + half]
+        return inside[0], inside[-1]
+
+    def column(x0, x1, y0, y1, top):
+        # box from the bottom of the gaps up to top
+        height = top + cfg.holes_depth
+        return trimesh.creation.box(
+            (x1 - x0, y1 - y0, height),
+            trimesh.transformations.translation_matrix((0.5 * (x0 + x1), 0.5 * (y0 + y1), top - 0.5 * height)),
+        )
+
+    center = np.array([0.5 * cfg.size[0], 0.5 * cfg.size[1]])
+    cols, rows = grid_lines(cfg.size[0]), grid_lines(cfg.size[1])
+    col_first, col_last = platform_cells(cols, center[0])
+    row_first, row_last = platform_cells(rows, center[1])
+
+    # Floor at the bottom of the gaps
+    meshes_list = [trimesh.creation.box(
+        (cfg.size[0], cfg.size[1], 1.0),
+        trimesh.transformations.translation_matrix((center[0], center[1], -cfg.holes_depth - 0.5)),
+    )]
+    # Platform: the central grid cells, gaps between them included, at height 0
+    meshes_list.append(column(cols[col_first][0], cols[col_last][1], rows[row_first][0], rows[row_last][1], 0.0))
+    # Stones
+    for i, (x0, x1) in enumerate(cols):
+        for j, (y0, y1) in enumerate(rows):
+            if col_first <= i <= col_last and row_first <= j <= row_last:
+                continue
+            meshes_list.append(column(x0, x1, y0, y1, np.random.uniform(-cfg.stone_height_max, cfg.stone_height_max)))
+
+    origin = np.array([center[0], center[1], 0.0])
+    return meshes_list, origin
+
+
+@configclass
+class MeshSteppingStonesTerrainCfg(SubTerrainBaseCfg):
+    """Configuration for a grid of stepping stones at random heights, separated by deep gaps of exact width."""
+
+    function = stepping_stones_terrain
+
+    stone_width_range: tuple[float, float] = (0.4, 0.8)
+    """The width of the stones at difficulty 1 and 0 (in m)."""
+
+    gap_range: tuple[float, float] = (0.10, 0.20)
+    """The width of the gaps between the stones (in m): all gap_range[0] at difficulty 0, sampled in the whole range
+    at difficulty 1."""
+
+    stone_height_max: float = 0.05
+    """The top of each stone is sampled in [-stone_height_max, stone_height_max] (in m), around the platform at 0."""
+
+    holes_depth: float = 1.0
+    """The depth of the gaps below 0 (in m)."""
+
+    platform_width: float = 2.0
+    """The minimum width of the flat platform at the center of the terrain (in m): the grid cells that it touches."""
+
+
 @height_field_to_mesh
 def holes_terrain(difficulty: float, cfg: "HfHolesTerrainCfg") -> tuple[np.ndarray, np.ndarray]:
     """Generate a flat terrain with many small square holes, deep enough that a foot in a hole is catastrophic.

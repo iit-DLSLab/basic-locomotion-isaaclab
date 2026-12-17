@@ -38,20 +38,42 @@ def clean_hits_z(scanner) -> torch.Tensor:
 # Base -----------------------------------------------------------------------------------------------------------------
 
 
-def terrain_height_under_base(scanner) -> torch.Tensor:
-    """Mean terrain height measured by the pose height scanner."""
-    return torch.mean(clean_hits_z(scanner), dim=1)
+# rays of the pose height scanner deeper than this below its highest ray are in a hole (the 1 m deep gaps of the stepping
+# stones) and are left out of the terrain height and pitch under the base: the base stands on the stones around them.
+# Above the largest height difference seen by the scanner on the other terrains (stairs seen diagonally, ~0.55 m)
+HOLE_DEPTH_THRESHOLD = 0.6  # [m]
 
 
-def terrain_pitch(scanner, device) -> torch.Tensor:
-    """Terrain pitch under the base, from the front and back halves of the pose height scanner."""
+def _pose_hits_outside_holes(scanner, hole_depth_threshold: float) -> tuple[torch.Tensor, torch.Tensor]:
+    """Heights of the pose height scanner rays and the mask of the rays outside the holes (always some: the highest)."""
     heights = clean_hits_z(scanner)
+    highest = torch.max(heights, dim=1, keepdim=True).values
+    return heights, heights > highest - hole_depth_threshold
+
+
+def _masked_mean(values: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """Mean over the last dim of the values where mask (zero where none)."""
+    return torch.sum(values * mask, dim=-1) / torch.clamp(torch.sum(mask, dim=-1), min=1)
+
+
+def terrain_height_under_base(scanner, hole_depth_threshold: float = HOLE_DEPTH_THRESHOLD) -> torch.Tensor:
+    """Mean terrain height measured by the pose height scanner, without the rays in holes."""
+    heights, valid = _pose_hits_outside_holes(scanner, hole_depth_threshold)
+    return _masked_mean(heights, valid)
+
+
+def terrain_pitch(scanner, device, hole_depth_threshold: float = HOLE_DEPTH_THRESHOLD) -> torch.Tensor:
+    """Terrain pitch under the base, from the front and back halves of the pose height scanner, without the rays in
+    holes. Zero when all the rays of one half are in holes."""
+    heights, valid = _pose_hits_outside_holes(scanner, hole_depth_threshold)
     resolution, x_points, _ = grid_shape(scanner)
     distance_between_front_and_back = (x_points / 2) * resolution
     half = int(x_points / 2)
     cols_back = (torch.arange(0, heights.shape[1], x_points).unsqueeze(1) + torch.arange(half)).flatten().to(device)
     cols_front = (torch.arange(half, heights.shape[1], x_points).unsqueeze(1) + torch.arange(half)).flatten().to(device)
-    delta_z = torch.mean(heights[:, cols_front], dim=1) - torch.mean(heights[:, cols_back], dim=1)
+    valid_front, valid_back = valid[:, cols_front], valid[:, cols_back]
+    delta_z = _masked_mean(heights[:, cols_front], valid_front) - _masked_mean(heights[:, cols_back], valid_back)
+    delta_z = torch.where(valid_front.any(dim=1) & valid_back.any(dim=1), delta_z, torch.zeros_like(delta_z))
     return -torch.atan2(delta_z, torch.tensor(distance_between_front_and_back, device=device))
 
 
@@ -72,11 +94,22 @@ def foot_scanner_under_foot_mask(env: ManagerBasedRLEnv, half_size: float, scann
     return torch.all(torch.abs(starts_xy) <= half_size + 1.0e-4, dim=-1)
 
 
-def feet_terrain_heights(env: ManagerBasedRLEnv, half_size: float, scanner_names=FOOT_SCANNERS) -> torch.Tensor:
+def feet_terrain_heights(
+    env: ManagerBasedRLEnv, half_size: float, scanner_names=FOOT_SCANNERS,
+    hole_depth_threshold: float = HOLE_DEPTH_THRESHOLD,
+) -> torch.Tensor:
     """Mean terrain height under each foot (the foot scanner rays within half_size of the foot along both axes),
-    shape (num_envs, num_feet)."""
+    shape (num_envs, num_feet). The rays deeper than hole_depth_threshold below the highest ray of the foot scanner
+    are in a hole (the gaps of the stepping stones) and are left out; above a hole wider than the rays under the foot,
+    the mean of the rays outside the holes of the whole foot scanner (the stones around)."""
     heights = foot_scanner_hits(env, scanner_names)[..., 2]
-    return torch.mean(heights[..., foot_scanner_under_foot_mask(env, half_size, scanner_names)], dim=-1)
+    highest = torch.max(heights, dim=-1, keepdim=True).values
+    valid = heights > highest - hole_depth_threshold
+    under_foot = foot_scanner_under_foot_mask(env, half_size, scanner_names)
+    valid_under_foot = valid[..., under_foot]
+    under_foot_height = _masked_mean(heights[..., under_foot], valid_under_foot)
+    around_height = _masked_mean(heights, valid)
+    return torch.where(valid_under_foot.any(dim=-1), under_foot_height, around_height)
 
 
 def feet_obstacle_heights(
@@ -147,14 +180,19 @@ def edge_grid_points_xy(env: ManagerBasedRLEnv, scanner) -> torch.Tensor:
 
 def feet_xy_in_scanner(env: ManagerBasedRLEnv, robot, feet_ids, scanner):
     """(x, y) of the feet in the yaw frame of the scanner, relative to it, and whether each is inside the grid."""
-    feet_pos_w = t(robot.data.body_pos_w)[:, feet_ids, :3]
-    feet_pos_scanner_w = feet_pos_w - t(scanner.data.pos_w).unsqueeze(1)
-    scanner_yaw_w = math_utils.yaw_quat(t(scanner.data.quat_w)).unsqueeze(1).expand(-1, feet_pos_w.shape[1], -1)
-    feet_xy = math_utils.quat_apply_inverse(scanner_yaw_w, feet_pos_scanner_w)[..., :2]
+    return points_xy_in_scanner(env, t(robot.data.body_pos_w)[:, feet_ids, :3], scanner)
 
-    grid_xy = edge_grid_points_xy(env, scanner).to(dtype=feet_xy.dtype).reshape(-1, 2)
-    inside = torch.all((feet_xy >= grid_xy.min(dim=0).values) & (feet_xy <= grid_xy.max(dim=0).values), dim=-1)
-    return feet_xy, inside
+
+def points_xy_in_scanner(env: ManagerBasedRLEnv, points_w: torch.Tensor, scanner):
+    """(x, y) of world points (num_envs, N, 3) in the yaw frame of the scanner, relative to it, and whether each is
+    inside the grid."""
+    points_scanner_w = points_w - t(scanner.data.pos_w).unsqueeze(1)
+    scanner_yaw_w = math_utils.yaw_quat(t(scanner.data.quat_w)).unsqueeze(1).expand(-1, points_w.shape[1], -1)
+    points_xy = math_utils.quat_apply_inverse(scanner_yaw_w, points_scanner_w)[..., :2]
+
+    grid_xy = edge_grid_points_xy(env, scanner).to(dtype=points_xy.dtype).reshape(-1, 2)
+    inside = torch.all((points_xy >= grid_xy.min(dim=0).values) & (points_xy <= grid_xy.max(dim=0).values), dim=-1)
+    return points_xy, inside
 
 
 def edge_distance(env: ManagerBasedRLEnv, scanner, points_xy: torch.Tensor, threshold: float) -> torch.Tensor:
