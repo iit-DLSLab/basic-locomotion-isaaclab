@@ -1,0 +1,55 @@
+--- git commit ---
+bd7305463d119af46fb432f67a4fb1cd0383d6c1
+
+
+--- git status ---
+HEAD detached from 02b808c
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   deploy/config.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	imgui.ini
+	robot_model/pegasus/generated_v2_usd/
+	robot_model/pegasus/meshes/
+	robot_model/pegasus/pegasus_camel_foot.xml
+	robot_model/pegasus/pegasus_v2.xml
+	scripts/amp_rl/amp_dataset/crawl/
+	scripts/amp_rl/amp_dataset/trot/
+	scripts/fmp/dataset_feet.py
+	scripts/fmp/make_reference_init.py
+	scripts/fmp/priors/
+	scripts/rsl_rl/eval_terrain.py
+	tested_policies/
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/deploy/config.py b/deploy/config.py
+index cef7d63..3ccf87e 100644
+--- a/deploy/config.py
++++ b/deploy/config.py
+@@ -4,8 +4,8 @@ dir_path = os.path.dirname(os.path.realpath(__file__))
+ sys.path.append(dir_path+"/../")
+ sys.path.append(dir_path+"/../scripts/rsl_rl")
+ 
+-robot = 'go2'  # 'aliengo', 'go2', 'b2', 'hyqreal2' 
+-scene = 'scene_random_boxes'  # flat, random_boxes
++robot = 'pegasus'  # 'aliengo', 'go2', 'b2', 'hyqreal2' 
++scene = 'scene_flat'  # flat, random_boxes
+ 
+ # ----------------------------------------------------------------------------------------------------------------
+ if(robot == "aliengo"):
+@@ -54,8 +54,7 @@ elif(robot == "pegasus"):
+     Kp_stand_up_and_down = 600.
+     Kd_stand_up_and_down = 10.
+ 
+-    policy_folder_path = dir_path + "/../logs/rsl_rl/<experiment_name>/<run>"  # TODO: a manager-based training run
+-
++    policy_folder_path = dir_path + "/../tested_policies/" + robot + "/flat_v1"  
+ else:
+     raise ValueError(f"Robot {robot} not supported")
+ 
